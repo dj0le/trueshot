@@ -317,14 +317,14 @@ confidence = "confirmed"
 source = "Summon Hawk tooltip: only 2 hawks can be active at once. A new one is assumed to replace the oldest"
 
 [pet.hawk.hitPctOfPetMelee]
-value = 16
-confidence = "guess"
-source = "Beta stream youtu.be/keeiGM1B-LU (Oct 12, level 30) at 24:07-24:18: hawk hits 14 (crits 29) against wolf hits 41-61 per 1.2 sec swing, i.e. ~0.16 of a 2.0 sec normalized pet hit. Details at 1:05 and 2:37 agree (hawk attacks 0.33-0.37 of pet melee with ~2 hawks)"
+value = 43
+confidence = "reported"
+source = "Logs from 2026-11-11 on, after the 2026-11-10 hotfix (hawk melee +80%): normal hits before armor against the owner's own pet's normal hits, median of 30 hunters per log 0.43 (Retigga 669 swings against Skalman, 32.1 against 75.9 = 0.42). Before the hotfix (2026-11-07 to 2026-11-10) the same ratio was 0.22; 0.22 x 1.8 = 0.40. The beta stream gave 0.16"
 
 [pet.hawk.attackIntervalSec]
-value = 2.0
-confidence = "guess"
-source = "Same stream, 24:07-24:18: one hawk's hits land 2.25, 1.75, 2.25 sec apart"
+value = 2.25
+confidence = "confirmed"
+source = "Retigga's hawks 2026-11-14: 437 of 541 gaps between one hawk's swings are 2.25 sec (the rest are misses' doubles 4.5 and server ticks); every other logged hunter's hawks agree"
 
 # Family damage modifiers come from the client (each family's Tamed Pet Passive), not from here.
 

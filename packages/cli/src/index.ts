@@ -177,7 +177,7 @@ function printDiff(base: SimResult, other: SimResult): void {
 }
 
 function printActor(a: ActorLog, label: string): void {
-  console.log(`\n${label} ${a.name} (${a.guid}), ${a.guid.startsWith("Player-") ? "item level" : "level"} ${[...a.levels].sort((x, y) => x - y).join(", ") || "unknown"}`);
+  console.log(`\n${label} ${a.name} (${a.guid}), ${a.guid.startsWith("Player-") ? "item level" : a.owner ? "owner's item level" : "level"} ${[...a.levels].sort((x, y) => x - y).join(", ") || "unknown"}`);
   console.log(
     table([
       ["Ability", "Damage", "Hits", "Crits", "Glances", "Misses", "Avg"],

@@ -8,7 +8,8 @@
 //   prefix: nothing for SWING_, spell id, name and school for RANGE_, SPELL_ and SPELL_PERIODIC_
 //   advanced (19 fields): unit guid, owner guid, health, max health, attack power, spell power,
 //     armor, absorb, two unknown, power type, power, max power, power cost, x, y, map, facing, level
-//     (a player's item level instead: a naked beta hunter logs 8, the same one geared 34)
+//     (a player's item level instead: a naked beta hunter logs 8, the same one geared 34; a
+//     player's pets and hawks log their owner's item level too: Retigga 38 with Skalman 37 log 31)
 //   damage suffix: amount, amount before armor and resists, overkill, school, resisted, blocked,
 //     absorbed, critical, glancing, crushing
 //   missed suffix: miss type (MISS, DODGE, PARRY, BLOCK, RESIST, ABSORB, ...), offhand, amount
@@ -32,7 +33,7 @@ export type UnitState = {
   // Map position in yards.
   x: number;
   y: number;
-  // A creature's or pet's level; a player's average item level.
+  // A creature's level; a player's average item level, which the player's pets and hawks also log.
   level: number;
 };
 
