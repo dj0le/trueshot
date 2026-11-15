@@ -1,4 +1,5 @@
 # Best 1 minute build for MM ranged: talents and rotation from 3 independent `sim build --keep-style --budget 600` searches (2026-11-03, after the patch and the channel swing fix), solo against a level 63 boss.
+# Task 69 (2026-11-15): after the pet damage fix, `sim build --keep-style --budget 600 --spec mm` found Lone Wolf with no pet +3.8% over the Raptor (484.5 against 466.7 on 10000 fights).
 extends = "../mm-lone-wolf.optimized.toml"
 name = "MM ranged, 60 sec, best build"
 position = "ranged"
@@ -13,8 +14,8 @@ maxAutoShotDelayMs = 1200
 "Efficiency" = 5
 "Careful Aim" = 5
 "Rapid Killing" = 2
-"Improved Arcane Shot" = 3
-"Lone Wolf" = 0
+"Improved Arcane Shot" = 4
+"Lone Wolf" = 1
 "Trueshot Aura" = 1
 "Mortal Shots" = 5
 "Rapid Recuperation" = 2
@@ -23,11 +24,10 @@ maxAutoShotDelayMs = 1200
 "Sniper Shot" = 0
 "Deadly Aspects" = 5
 "Improved Tracking" = 5
-"Focused Fire" = 2
+"Focused Fire" = 0
 
 [pet]
-active = true
-family = "Raptor"
+active = false
 
 [rotation]
 precombat = ["aspect_of_the_hawk", "trueshot_aura", "hunters_mark"]
@@ -59,7 +59,7 @@ action = "serpent_sting"
 if = "!debuff.serpent_sting.up & fight.remains > 3"
 
 [[rotation.actions]]
-action = "raptor_strike"
+action = "arcane_shot"
 
 [[rotation.actions]]
 action = "immolation_trap"
@@ -76,7 +76,10 @@ action = "aimed_shot"
 if = "mana.pct > 30"
 
 [[rotation.actions]]
-action = "arcane_shot"
+action = "raptor_strike"
+
+[[rotation.actions]]
+action = "sniper_shot"
 
 [fight]
 durationSec = 60

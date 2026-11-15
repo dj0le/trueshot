@@ -420,11 +420,10 @@ stats = [
 confidence = "guess"
 source = "New race, no data. Copied from Human"
 
-# A tamed pet's weapon is a creature's of its level: the client's expected creature auto attack DPS.
-# Its swing is twice this (2.0 sec), 20% either side, plus attack power / 14 * 2; its own attack power
-# is 4.2 times this. Beta pet sheets fit it to the point (attack power 36, 61 and 103 at levels 11, 17
-# and 30, the creature DPS x 4.2 rounded down; a level 17 Cat's 28-37); so do the level 26-34 pets in
-# a public beta log (docs/wowsims-evidence.md). vmangos' Classic formula (72-91 per swing at 60) ran low.
+# The client's expected creature auto attack DPS, which a tamed pet's damage follows. On live a 2.0 sec
+# swing's weapon is pet.weaponPerCreatureDps (1.39) times this, 20% either side, plus attack power / 14
+# * 2, and its attack power is pet.attackPowerPerCreatureDps (5.25) times this: both flat from pet
+# level 11 to 37 (task 69). Beta pet sheets read 2x and 4.2x (wowsims/forever); live hits 30% lower.
 [pet.creatureDps]
 values = [7.62, 8.6, 9.836, 10.713, 11.808, 12.855, 13.587, 14.564, 15.253, 16.182, 17.103, 17.745, 18.599, 19.227, 20.052, 20.828, 21.485, 22.348, 22.996, 23.822, 24.694, 25.316, 26.084, 26.739, 27.511, 28.256, 28.944, 29.852, 30.626, 31.589, 32.586, 34.143, 36.286, 38.707, 41.914, 43.993, 44.895, 46.021, 46.929, 48.03, 49.202, 50.16, 51.385, 52.369, 53.563, 54.683, 55.763, 56.94, 58.032, 59.215, 60.453]
 confidence = "reported"

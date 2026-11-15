@@ -86,11 +86,6 @@ export class HunterStats {
     return out;
   }
 
-  sharedDamagePct(): number {
-    const ff = this.ch.passives.find((p) => p.source === "Focused Fire");
-    return ff ? ff.effects.reduce((s, e) => s + (e.aura === Aura.ModDamagePercentDone ? e.value : 0), 0) : 0;
-  }
-
   // The hunter's damage-done auras for a school against this target.
   damageDone(school: number): number {
     return this.selfAuras.damageMultiplier(school, this.target.creatureMask);

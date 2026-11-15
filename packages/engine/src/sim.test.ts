@@ -759,11 +759,13 @@ test("the pet's specials inherit the hunter's crit, its white swings do not, and
   expect(melee({ critPct: 20 }).critPct - plain.critPct).toBeLessThan(1);
   expect(pet({ critPct: 20 }, "Pet: Bite").critPct - pet({}, "Pet: Bite").critPct).toBeGreaterThan(15);
   expect(melee({ hitPct: 5 }).missPct).toBeLessThan(plain.missPct);
-  // Level 30: 2 x 24.69 creature DPS plus (103.7 own + 10% of the hunter's) attack power / 7, happy
-  // (x1.25), before armor; the normal target's armor at 30 takes about a fifth.
+  // Level 30: 1.39 x 24.69 creature DPS plus 5.25 x 24.69 attack power / 7, nothing from the hunter
+  // (task 69), happy (x1.25) and the wolf's passive; the normal target's armor at 30 takes about a fifth.
   const before = melee({ critPct: -100 }).avgHit;
-  expect(before).toBeGreaterThan(55);
-  expect(before).toBeLessThan(70);
+  expect(before).toBeGreaterThan(47);
+  expect(before).toBeLessThan(60);
+  // The hunter's attack power does not reach the pet.
+  expect(melee({ critPct: -100, rangedAttackPower: 300, attackPower: 300 }).avgHit).toBeCloseTo(before, 0);
 });
 
 test("Multi-Shot has a 0.5 sec cast, and Auto Shot keeps firing through it", () => {

@@ -17,11 +17,8 @@ export type PetHost = {
   readonly rng: Rng;
   readonly attackPowerPerDps: number;
   // The hunter's numbers: spell modifiers (which reach pet passives), the attack power, crit and hit
-  // the pet inherits, the target's armor without the hunter's own penetration, and Focused Fire.
-  readonly calc: Pick<
-    HunterStats,
-    "modded" | "moddedEffects" | "ownRangedAttackPower" | "meleeAttackPower" | "sheetCritPct" | "hitPct" | "armorMultiplier" | "sharedDamagePct"
-  >;
+  // the pet inherits, and the target's armor without the hunter's own penetration.
+  readonly calc: Pick<HunterStats, "modded" | "moddedEffects" | "ownRangedAttackPower" | "meleeAttackPower" | "sheetCritPct" | "hitPct" | "armorMultiplier">;
   // The part of the hunter's crit that comes from Agility, which crit suppression treats apart.
   readonly agilityCritPct: number;
   // The pet passives hawks share (Unleashed Fury, Ferocity), which the pet builds on.
@@ -154,12 +151,12 @@ export class Pet {
     return Math.max(1, this.stats.table.spellMissPct - this.host.calc.hitPct() * this.o.spellHitPerHit.value);
   }
 
-  // A hawk's hit is measured as a share of a happy pet's (pet.hawk), so happiness stays in; Focused
-  // Fire ("you and your pet") does not reach hawks.
+  // A hawk's hit is measured as a share of a happy pet's (pet.hawk), so happiness stays in. Focused
+  // Fire's tooltip says "you and your pet", but it reaches neither the pet nor hawks on live: the pet
+  // sheet's damage does not move when it is learned, and Claw and Bite fit without it (task 69).
   private damageMultiplier(school: number, own = true): number {
     const happy = 1 + this.o.happinessDamagePct.value / 100;
-    if (!own) return happy * this.host.hawkAuras.damageMultiplier(school);
-    return happy * (1 + this.host.calc.sharedDamagePct() / 100) * this.auras.damageMultiplier(school);
+    return happy * (own ? this.auras : this.host.hawkAuras).damageMultiplier(school);
   }
 
   // White swings: the measured rate (pet.whiteCritPct) plus the pet's own crit auras less the
@@ -211,9 +208,9 @@ export class Pet {
       return;
     }
     if (own) this.auras.consumeCharges(ProcFlag.DoneMeleeAutoAttack);
-    // A creature's weapon of the pet's level over 2.0 sec, plus attack power, scaled to the swing.
+    // The pet's weapon over 2.0 sec, plus attack power, scaled to the swing.
     const spread = this.o.swingSpreadPct.value / 100;
-    const weapon = 2 * this.stats.creatureDps * this.host.rng.stream(`${streams}-damage`).range(1 - spread, 1 + spread);
+    const weapon = this.o.weaponPerCreatureDps.value * this.stats.creatureDps * this.host.rng.stream(`${streams}-damage`).range(1 - spread, 1 + spread);
     const speed = this.o.attackSpeedSec.value;
     let amount =
       (weapon + (this.attackPower(own) / 14) * 2) *

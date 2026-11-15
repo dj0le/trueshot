@@ -252,9 +252,9 @@ source = "Classic beta testing, 60k+ hits: ~1.8% more on aura crit, ~4.8% total 
 # an issue where pets were only ever inheriting the player's Melee Critical Strike chance"), and its
 # melee hit is the hunter's. Its white swings do not: see pet.whiteCritPct.
 [pet.inheritAttackPowerPct]
-value = 10
-confidence = "reported"
-source = "10% of the higher of melee and ranged attack power: Warcraft Tavern's Forever hunter guide; Blizzard's deep dive: pets get increased stats based on their hunter's gear; beta pet sheets read the owner's 10% beside the pet's own"
+value = 0
+confidence = "confirmed"
+source = "Flipp's pet sheets, levels 9 to 37 to 2026-11-15 (task 69): the pet's attack power stays put when Aspect of the Hawk adds 50 ranged attack power or gear moves melee attack power, at every level; only buffs on the pet move it. Was 10% (Warcraft Tavern's Forever guide, beta pet sheets)"
 
 # Pets' white swings crit far below the hunter's crit on live (PLAN.md task 54). Crit auras on the pet
 # (Ferocity) still add on top, as the tooltips say; no log has a pet with them yet.
@@ -268,15 +268,20 @@ value = 2.125
 confidence = "reported"
 source = "17/8 of the hunter's ranged hit as spell hit: forever-bugs issue 394 (closed as fixed), as wowsims/forever sim/hunter/pets.go has it; not read on a pet sheet"
 
+[pet.weaponPerCreatureDps]
+value = 1.39
+confidence = "confirmed"
+source = "Flipp's cat, levels 11 to 37 to 2026-11-15 (task 69): non-crit, non-glancing white hits (about 22000) before armor, less attack power / 14 x 2, divided by happy 1.25, the cat's 1.10 and Unleashed Fury, give 1.33 to 1.44 x creature DPS per 2.0 sec at every level, mean 1.39; the sheet's UnitDamage gives 1.43. Was 2 (wowsims/forever's reading of beta pet sheets), 30% above live at level 37"
+
 [pet.swingSpreadPct]
 value = 20
-confidence = "reported"
-source = "Beta pet sheets (level 11 Carrion Bird 20-27, level 17 Cat 28-37) as wowsims/forever sim/hunter/pets.go reads them. Five pets in a public beta log hit within about 8% either side (docs/wowsims-evidence.md), a small sample"
+confidence = "confirmed"
+source = "Flipp's pet sheets, levels 11 to 37 (task 69): UnitDamage's range is 19.7 to 20.0% either side of the weapon at every level. Beta pet sheets (wowsims/forever sim/hunter/pets.go) read the same"
 
 [pet.attackPowerPerCreatureDps]
-value = 4.2
-confidence = "reported"
-source = "Beta pet sheets: attack power 36, 61 and 103 at levels 11, 17 and 30, the creature DPS x 4.2 rounded down (wowsims/forever sim/hunter/pets.go), with nothing from Strength"
+value = 5.25
+confidence = "confirmed"
+source = "Flipp's cat sheets, levels 11 to 37 to 2026-11-15 (task 69): attack power 5.03 to 5.39 x creature DPS at every level (46 at 11, 133 at 30, 158 at 37), with no share of the hunter's. Beta pet sheets read 4.2 x (36, 61 and 103 at levels 11, 17 and 30), plus 10% of the hunter's then"
 
 [pet.focusPerSecond]
 value = 5

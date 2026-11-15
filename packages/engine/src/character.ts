@@ -210,7 +210,8 @@ function passiveApplies(talent: Talent, petActive: boolean): boolean {
   return true;
 }
 
-// Focused Fire's dummy aura, read as what its tooltip says: all damage done +N% for hunter and pet.
+// Focused Fire's dummy aura: the hunter's damage done +N%. Its tooltip names the pet too, but on live
+// the pet's damage does not move (task 69).
 function scriptedEffects(talent: Talent, effects: ResolvedEffect[]): ResolvedEffect[] {
   if (talent.name !== "Focused Fire") return effects;
   return effects.map((e) => (e.aura === Aura.Dummy ? { ...e, aura: Aura.ModDamagePercentDone, miscValue: [127, 0] } : e));

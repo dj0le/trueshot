@@ -81,7 +81,9 @@ const Overrides = z.object({
     glancingPerSkillPct: Value,
     // Share of the hunter's hit the pet gains as spell hit (melee hit is the hunter's whole).
     spellHitPerHit: Value,
-    // How far either side of twice the creature DPS a 2.0 sec swing's damage spreads.
+    // A 2.0 sec swing's weapon damage per point of creature DPS, before attack power and modifiers.
+    weaponPerCreatureDps: Value,
+    // How far either side of that weapon damage a swing spreads.
     swingSpreadPct: Value,
     // The pet's own attack power per point of creature DPS.
     attackPowerPerCreatureDps: Value,

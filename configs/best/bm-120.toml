@@ -1,4 +1,5 @@
 # Best 2 minute build for BM ranged: talents and rotation from 3 independent `sim build --keep-style --budget 600 --spec bm` searches (2026-11-11, after pet glancing and trap crits, tasks 62, 66, 67), solo against a level 63 boss. Two found this at the same DPS (+5.97% on the 2026-11-03 build, paired on 20000 fights); the third stayed on the old build. Bestial Wrath and Frenzy 3 to 5 gave way to Improved Tracking 5, and Multi-Shot left the rotation.
+# Task 69 (2026-11-15): after the pet damage fix, `sim build --keep-style --budget 600 --spec bm` moved Intimidation 1 and Frenzy 2 into Mortal Shots 3, +0.7% (388.6 against 385.8 on 10000 fights).
 extends = "../bm-cat.optimized.toml"
 name = "BM ranged, 120 sec, best build"
 position = "ranged"
@@ -16,8 +17,8 @@ maxAutoShotDelayMs = 1200
 "Ferocity" = 5
 "Summon Hawk" = 1
 "Bestial Discipline" = 2
-"Intimidation" = 1
-"Frenzy" = 2
+"Intimidation" = 0
+"Frenzy" = 0
 "Bestial Wrath" = 0
 "Lethal Attacks" = 5
 "Efficiency" = 5
@@ -26,6 +27,7 @@ maxAutoShotDelayMs = 1200
 "Trueshot Aura" = 1
 "Improved Stings" = 3
 "Improved Tracking" = 5
+"Mortal Shots" = 3
 
 [pet]
 active = true
@@ -73,6 +75,7 @@ action = "elunes_light"
 
 [[rotation.actions]]
 action = "explosive_trap"
+
 [fight]
 durationSec = 120
 durationVariancePct = 20
