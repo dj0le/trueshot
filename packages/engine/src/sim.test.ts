@@ -782,3 +782,20 @@ test("creature-type racials add 5% only against their type", () => {
     expect(dps(race, type) / dps(race, "humanoid")).toBeCloseTo(1.05, 2);
   }
 });
+
+test("the pet swings faster by the hunter's melee haste (Rapid Fire), not by ranged-only haste", () => {
+  const run = (actions: { action: string }[], quiverHastePct = 0) =>
+    simulate(game, {
+      ...base,
+      gear: { ...base.gear!, quiverHastePct, stats: { mp5: 10000 } },
+      pet: { active: true, family: "Cat", abilities: [] },
+      fight: { durationSec: 14, iterations: 400 },
+      rotation: { actions },
+    }).abilities.find((a) => a.name === "Pet: Melee")!.dps;
+  const plain = run([]);
+  // Rapid Fire carries 40% melee haste on Forever (aura 319) beside its ranged haste.
+  const rapid = run([{ action: "rapid_fire" }]);
+  expect(rapid / plain).toBeGreaterThan(1.25);
+  expect(rapid / plain).toBeLessThan(1.5);
+  expect(run([], 30)).toBe(plain);
+});

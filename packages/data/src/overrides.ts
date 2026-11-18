@@ -75,6 +75,7 @@ const Overrides = z.object({
   pet: z.object({
     // Share of the hunter's higher attack power (melee or ranged) the pet gains.
     inheritAttackPowerPct: Value,
+    inheritMeleeHastePct: Value,
     // White swings' crit chance before the pet's own crit auras (specials use the hunter's crit).
     whiteCritPct: Value,
     // Glancing chance per point of defense over the pet's weapon skill (the hunter's is Classic's 2).

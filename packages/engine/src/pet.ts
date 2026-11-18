@@ -18,7 +18,7 @@ export type PetHost = {
   readonly attackPowerPerDps: number;
   // The hunter's numbers: spell modifiers (which reach pet passives), the attack power, crit and hit
   // the pet inherits, and the target's armor without the hunter's own penetration.
-  readonly calc: Pick<HunterStats, "modded" | "moddedEffects" | "ownRangedAttackPower" | "meleeAttackPower" | "sheetCritPct" | "hitPct" | "armorMultiplier">;
+  readonly calc: Pick<HunterStats, "modded" | "moddedEffects" | "ownRangedAttackPower" | "meleeAttackPower" | "meleeHaste" | "sheetCritPct" | "hitPct" | "armorMultiplier">;
   // The part of the hunter's crit that comes from Agility, which crit suppression treats apart.
   readonly agilityCritPct: number;
   // The pet passives hawks share (Unleashed Fury, Ferocity), which the pet builds on.
@@ -192,7 +192,14 @@ export class Pet {
     if (!this.attacking()) return;
     this.whiteHit("Pet: Melee", "pet", 1, true);
     const speed = this.o.attackSpeedSec.value;
-    this.host.queue.push(this.host.now + (speed * 1000) / this.auras.product([Aura.ModMeleeHaste]), () => this.swing());
+    this.host.queue.push(this.host.now + (speed * 1000) / this.haste(), () => this.swing());
+  }
+
+  // The pet's own haste times the share of the hunter's melee haste it takes on (Rapid Fire,
+  // Berserking, Warchief's Blessing; not ranged-only haste).
+  private haste(): number {
+    const owner = 1 + ((this.host.calc.meleeHaste() - 1) * this.o.inheritMeleeHastePct.value) / 100;
+    return this.auras.product([Aura.ModMeleeHaste]) * owner;
   }
 
   // One white melee hit on the one-roll table (miss, dodge, glance, crit, hit), at `scale` times

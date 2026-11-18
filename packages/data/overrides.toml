@@ -256,6 +256,13 @@ value = 0
 confidence = "confirmed"
 source = "Flipp's pet sheets, levels 9 to 37 to 2026-11-15 (task 69): the pet's attack power stays put when Aspect of the Hawk adds 50 ranged attack power or gear moves melee attack power, at every level; only buffs on the pet move it. Was 10% (Warcraft Tavern's Forever guide, beta pet sheets)"
 
+# The pet swings faster by the hunter's melee haste auras (aura 319, and 342 which hastes melee and
+# ranged), on top of its own. Ranged-only haste (Quick Shots, the quiver) does not reach it.
+[pet.inheritMeleeHastePct]
+value = 100
+confidence = "confirmed"
+source = "All launch logs to 2026-11-18, pet swing gaps against each pet's unbuffed median (task 71): owner's Rapid Fire 0.74 (3045 carries 40% melee haste on Forever; 1/1.4 = 0.71), Berserking 0.93, Warchief's Blessing 0.87 on Flipp's cat (the owner's 15%) and 0.76 on pets that also carry it themselves (1.15 x 1.15), Quick Shots 0.999 (ranged haste only). Raised by a creator video (2026-11-18)"
+
 # Pets' white swings crit far below the hunter's crit on live (PLAN.md task 54). Crit auras on the pet
 # (Ferocity) still add on top, as the tooltips say; no log has a pet with them yet.
 [pet.whiteCritPct]
