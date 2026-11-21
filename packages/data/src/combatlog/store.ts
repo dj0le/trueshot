@@ -243,13 +243,15 @@ export function forget(db: Database, path: string): void {
 }
 
 // Each hunter's fights in one file: an encounter's whole window (and its tail, ENCOUNTER_TAIL_MS),
-// else a run of damage by the hunter and its pets on creatures with no gap over FIGHT_GAP_MS.
+// else a run of damage by the hunter and its pets on creatures with no gap over FIGHT_GAP_MS that
+// ends early once every creature it hit has died: the next hit on a new creature is a new pull,
+// however soon it comes (a boss with no encounter event pulled right after its trash).
 // Labelled by the encounter, or by the creature that took the most damage.
 export function rebuildFights(db: Database, path: string): number {
-  type Hit = { ts: number; hunter: string; dst_name: string; amount: number | null };
+  type Hit = { ts: number; hunter: string; dst: string; dst_name: string; amount: number | null };
   const hits = db
     .query<Hit, [string]>(
-      `SELECT e.ts, CASE u.kind WHEN 'hunter' THEN u.guid ELSE u.owner END AS hunter, e.dst_name, e.amount
+      `SELECT e.ts, CASE u.kind WHEN 'hunter' THEN u.guid ELSE u.owner END AS hunter, e.dst, e.dst_name, e.amount
        FROM events e JOIN units u ON u.guid = e.src
        WHERE e.file = ? AND e.dst LIKE 'Creature-%' AND (e.event LIKE '%_DAMAGE' OR e.event LIKE '%_MISSED')
        ORDER BY e.ts`,
@@ -258,14 +260,20 @@ export function rebuildFights(db: Database, path: string): number {
   const encounters = db
     .query<{ id: number; start_ts: number; end_ts: number | null; name: string }, [string]>("SELECT id, start_ts, end_ts, name FROM encounters WHERE file = ?")
     .all(path);
+  const deaths = db
+    .query<{ ts: number; dst: string }, [string]>("SELECT ts, dst FROM events WHERE file = ? AND event = 'UNIT_DIED' AND dst LIKE 'Creature-%' ORDER BY ts")
+    .all(path);
+  const dead = new Set<string>();
+  let nextDeath = 0;
   const encounterAt = (ts: number) => encounters.find((x) => ts >= x.start_ts && ts <= (x.end_ts ?? Infinity));
 
-  type Fight = { hunter: string; start: number; end: number; encounter: { id: number; name: string } | undefined; damage: number; hits: number; byTarget: Map<string, number> };
+  type Fight = { hunter: string; start: number; end: number; encounter: { id: number; name: string } | undefined; damage: number; hits: number; byTarget: Map<string, number>; targets: Set<string> };
   const open = new Map<string, Fight>();
   const done: Fight[] = [];
   // Each hunter's last encounter fight, for the hits in its tail.
   const lastEncounter = new Map<string, Fight>();
   for (const h of hits) {
+    while (nextDeath < deaths.length && deaths[nextDeath]!.ts <= h.ts) dead.add(deaths[nextDeath++]!.dst);
     const enc = encounterAt(h.ts);
     if (!enc) {
       const last = lastEncounter.get(h.hunter);
@@ -279,12 +287,13 @@ export function rebuildFights(db: Database, path: string): number {
       }
     }
     let f = open.get(h.hunter);
-    if (f && (f.encounter?.id !== enc?.id || (!enc && h.ts - f.end > FIGHT_GAP_MS))) {
+    const cleared = (x: Fight) => !x.targets.has(h.dst) && [...x.targets].every((t) => dead.has(t));
+    if (f && (f.encounter?.id !== enc?.id || (!enc && (h.ts - f.end > FIGHT_GAP_MS || cleared(f))))) {
       done.push(f);
       f = undefined;
     }
     if (!f) {
-      f = { hunter: h.hunter, start: h.ts, end: h.ts, encounter: enc, damage: 0, hits: 0, byTarget: new Map() };
+      f = { hunter: h.hunter, start: h.ts, end: h.ts, encounter: enc, damage: 0, hits: 0, byTarget: new Map(), targets: new Set() };
       open.set(h.hunter, f);
       if (enc) lastEncounter.set(h.hunter, f);
     }
@@ -292,6 +301,7 @@ export function rebuildFights(db: Database, path: string): number {
     f.hits++;
     f.damage += h.amount ?? 0;
     f.byTarget.set(h.dst_name, (f.byTarget.get(h.dst_name) ?? 0) + (h.amount ?? 0));
+    f.targets.add(h.dst);
   }
   done.push(...open.values());
 

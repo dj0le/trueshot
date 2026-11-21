@@ -61,6 +61,25 @@ test("an encounter is one fight, whatever the gaps inside it", async () => {
   expect(db.query("SELECT label, hits FROM fights").all()).toEqual([{ label: "Hogger", hits: 2 }]);
 });
 
+test("once everything a fight hit has died, the next creature hit starts a new fight", async () => {
+  const db = openStore(":memory:");
+  const died = '10/17/2026 18:28:54.000-6  UNIT_DIED,0000000000000000,nil,0x80000000,0x80000000,Creature-0-6782-0-40800-116-000054067D,"Defias Bandit",0xa28,0x80000000,0';
+  // 4 sec later, well inside FIGHT_GAP_MS: the boss pulled after its trash.
+  const boss = PET_SWING.replace("18:28:53.062", "18:28:58.000")
+    .replace("Creature-0-6782-0-40800-116-000054067D", "Creature-0-6782-0-40800-448-000054067E")
+    .replace('"Defias Bandit"', '"Hogger"');
+  await ingest(db, tempLog([OWNER_SHOT, PET_SWING, died, boss]));
+  expect(db.query("SELECT label, hits FROM fights ORDER BY start_ts").all()).toEqual([
+    { label: "Defias Bandit", hits: 1 },
+    { label: "Hogger", hits: 1 },
+  ]);
+
+  // Without the death the two stay one chain pull.
+  const chained = openStore(":memory:");
+  await ingest(chained, tempLog([OWNER_SHOT, PET_SWING, boss]));
+  expect(chained.query("SELECT COUNT(*) AS n FROM fights").get()).toEqual({ n: 1 });
+});
+
 test("a hit just after the boss dies stays in the encounter; a new pull does not", async () => {
   const db = openStore(":memory:");
   const start = '10/17/2026 18:28:52.000-6  ENCOUNTER_START,1144,"Hogger",1,5,0';
