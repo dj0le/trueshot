@@ -558,6 +558,135 @@ end)
 summaryEvents:RegisterEvent("PLAYER_LOGIN")
 TrueshotSummarize = summarize
 
+-- Boss alert =================================================================
+-- Dungeon bosses look like any other elite, but the game fires ENCOUNTER_START when a boss is pulled
+-- (every boss in the Razorfen Downs runs of 2026-11-21 did, rares included). Trueshot then shows the
+-- boss's name in the middle of the screen and whether Rapid Fire and Berserking are ready. If both
+-- were ready and neither has gone off a few seconds in (a press during an Aimed Shot cast fails with
+-- "Another action is in progress"), it says so once more. `/ts boss off` turns it off, `/ts boss test`
+-- shows it.
+
+local COOLDOWNS = {
+  { id = 3045, name = "Rapid Fire", sec = 300 },
+  { id = 20554, name = "Berserking", sec = 180 },
+}
+local NUDGE_AFTER = 4 -- seconds into the pull before "still ready"
+local ALERT_SEC = 5
+
+local bossFrame = CreateFrame("Frame", nil, UIParent)
+bossFrame:SetSize(800, 90)
+bossFrame:SetPoint("TOP", UIParent, "TOP", 0, -120)
+bossFrame:Hide()
+local bossTitle = bossFrame:CreateFontString(nil, "OVERLAY")
+bossTitle:SetFont(STANDARD_TEXT_FONT, 34, "OUTLINE")
+bossTitle:SetPoint("TOP")
+bossTitle:SetTextColor(1, 0.3, 0.2)
+local bossLine = bossFrame:CreateFontString(nil, "OVERLAY")
+bossLine:SetFont(STANDARD_TEXT_FONT, 22, "OUTLINE")
+bossLine:SetPoint("TOP", bossTitle, "BOTTOM", 0, -6)
+bossLine:SetTextColor(0.67, 0.83, 0.45)
+local bossHide
+-- GetTime() of each cooldown's last cast this login, the fallback when the cooldown API is secret.
+local lastCast = {}
+local encounter
+
+local function showBoss(title, line)
+  bossTitle:SetText(title)
+  bossLine:SetText(line or "")
+  bossFrame:Show()
+  if bossHide then bossHide:Cancel() end
+  bossHide = C_Timer.NewTimer(ALERT_SEC, function() bossFrame:Hide() end)
+end
+
+-- Seconds until the spell is ready (0 when ready), from the cooldown API when it gives plain
+-- numbers, else from the last cast seen this login.
+local function cooldownLeft(cd)
+  local now = GetTime()
+  local start, duration
+  if C_Spell and C_Spell.GetSpellCooldown then
+    local ok, info = pcall(C_Spell.GetSpellCooldown, cd.id)
+    if ok and info then start, duration = info.startTime, info.duration end
+  elseif GetSpellCooldown then
+    local ok, s, d = pcall(GetSpellCooldown, cd.id)
+    if ok then start, duration = s, d end
+  end
+  if plain(start) and plain(duration) then
+    -- A global cooldown from another spell shows as 1.5 sec or less: still ready.
+    if start == 0 or duration <= 1.5 then return 0 end
+    return math.max(0, start + duration - now)
+  end
+  local t = lastCast[cd.id]
+  return t and math.max(0, t + cd.sec - now) or 0
+end
+
+-- The cooldowns the player knows, each with its seconds left.
+local function cooldowns()
+  local out = {}
+  for _, cd in ipairs(COOLDOWNS) do
+    if knows(cd.id) then out[#out + 1] = { cd = cd, left = cooldownLeft(cd) } end
+  end
+  return out
+end
+
+local function cooldownLine(list)
+  local ready, waiting = {}, {}
+  for _, c in ipairs(list) do
+    if c.left < 1 then
+      ready[#ready + 1] = c.cd.name
+    else
+      waiting[#waiting + 1] = string.format("%s in %d:%02d", c.cd.name, math.floor(c.left / 60), math.floor(c.left % 60))
+    end
+  end
+  local parts = {}
+  if #ready > 0 then parts[#parts + 1] = table.concat(ready, " + ") .. " ready" end
+  if #waiting > 0 then parts[#parts + 1] = table.concat(waiting, ", ") end
+  return table.concat(parts, "   /   "), #ready
+end
+
+local function bossStart(name)
+  local list = cooldowns()
+  local line, ready = cooldownLine(list)
+  local id = { start = GetTime() }
+  encounter = id
+  local readyAtPull = {}
+  for _, c in ipairs(list) do
+    if c.left < 1 then readyAtPull[#readyAtPull + 1] = c.cd end
+  end
+  showBoss("BOSS: " .. (name or "?"), line)
+  if ready == 0 then return end
+  C_Timer.After(NUDGE_AFTER, function()
+    if encounter ~= id then return end
+    local still = {}
+    for _, cd in ipairs(readyAtPull) do
+      if not lastCast[cd.id] or lastCast[cd.id] < id.start then still[#still + 1] = cd.name end
+    end
+    if #still == #readyAtPull then showBoss("COOLDOWNS!", table.concat(still, " + ") .. " still ready") end
+  end)
+end
+
+local bossEvents = CreateFrame("Frame")
+bossEvents:SetScript("OnEvent", function(_, event, a, b, c)
+  if event == "PLAYER_LOGIN" then
+    TrueshotDB = TrueshotDB or {}
+    if TrueshotDB.boss == nil then TrueshotDB.boss = true end
+    if select(2, UnitClass("player")) ~= "HUNTER" then return end
+    for _, e in ipairs({ "ENCOUNTER_START", "ENCOUNTER_END", "UNIT_SPELLCAST_SUCCEEDED" }) do pcall(bossEvents.RegisterEvent, bossEvents, e) end
+  elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
+    if a == "player" then
+      for _, cd in ipairs(COOLDOWNS) do
+        if c == cd.id then lastCast[cd.id] = GetTime() end
+      end
+    end
+  elseif event == "ENCOUNTER_START" then
+    -- encounterID, encounterName, difficultyID, groupSize
+    if TrueshotDB.boss then pcall(bossStart, b) end
+  elseif event == "ENCOUNTER_END" then
+    encounter = nil
+  end
+end)
+bossEvents:RegisterEvent("PLAYER_LOGIN")
+TrueshotBossTest = function() bossStart("Test Boss") end
+
 SLASH_TRUESHOT1 = "/trueshot"
 SLASH_TRUESHOT2 = "/ts"
 SlashCmdList.TRUESHOT = function(msg)
@@ -573,13 +702,20 @@ SlashCmdList.TRUESHOT = function(msg)
     print("|cffabd473Trueshot|r: " .. (#list > 0 and table.concat(list, ", ") or "nothing to remind you of"))
     return
   end
+  if msg == "boss off" or msg == "boss on" then
+    db.boss = msg == "boss on"
+  end
+  if msg == "boss test" then
+    TrueshotBossTest()
+    return
+  end
   if msg == "autolog off" or msg == "autolog on" then
     db.autolog = msg == "autolog on"
     if db.autolog then autolog() end
   end
   print(string.format(
-    "|cffabd473Trueshot|r: %d rows and %d presses this session, %d sessions saved, combat logging %s, autolog %s, reminders %s, fight summary %s",
+    "|cffabd473Trueshot|r: %d rows and %d presses this session, %d sessions saved, combat logging %s, autolog %s, reminders %s, fight summary %s, boss alert %s",
     session and #session.rows or 0, session and #session.presses or 0, #db.sessions, LoggingCombat() and "on" or "off", db.autolog and "on" or "off",
-    db.remind and "on" or "off", db.summary and "on" or "off"
+    db.remind and "on" or "off", db.summary and "on" or "off", db.boss and "on" or "off"
   ))
 end
