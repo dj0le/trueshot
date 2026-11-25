@@ -1049,6 +1049,87 @@ stingEvents:SetScript("OnEvent", function(_, event, unit, _, spellID)
 end)
 stingEvents:RegisterEvent("PLAYER_LOGIN")
 
+-- Carrot swap ================================================================
+-- Carrot on a Stick only speeds up the mount, so it wastes a trinket slot in a fight. Mounting puts
+-- it in slot 14 and remembers the trinket it replaced (TrueshotDB.carrotBack); dismounting puts that
+-- trinket back. Equipping is not allowed in combat, so a dismount in combat (dazed off the mount)
+-- swaps when combat ends. To start, wear your fight trinket in slot 14 and keep the Carrot in your
+-- bags. `/ts carrot off` turns it off.
+
+local CARROT = 11122
+local CARROT_SLOT = 14
+local carrotPending = false
+
+local function bagCount(id)
+  if C_Item and C_Item.GetItemCount then return C_Item.GetItemCount(id) end
+  return GetItemCount and GetItemCount(id) or 0
+end
+
+-- Moved to C_Item in the retail-based client Forever runs.
+local function equip(id, slot)
+  if C_Item and C_Item.EquipItemByName then return C_Item.EquipItemByName(id, slot) end
+  return EquipItemByName(id, slot)
+end
+
+local function carrotSwap()
+  if not TrueshotDB.carrot then return end
+  if InCombatLockdown() then
+    carrotPending = true
+    return
+  end
+  carrotPending = false
+  local worn = GetInventoryItemID("player", CARROT_SLOT)
+  if IsMounted() then
+    if worn == CARROT or bagCount(CARROT) == 0 then return end
+    -- Remembered only when it is a trinket that is not the Carrot.
+    if worn then TrueshotDB.carrotBack = worn end
+    equip(CARROT, CARROT_SLOT)
+  elseif worn == CARROT then
+    local back = TrueshotDB.carrotBack
+    if not back then
+      if not TrueshotDB.carrotTold then
+        print("|cffabd473Trueshot|r: carrot swap: equip your fight trinket in slot 14 once; from then on the Carrot goes on when you mount and comes off when you land")
+        TrueshotDB.carrotTold = true
+      end
+      return
+    end
+    if GetInventoryItemID("player", 13) == back then return end
+    equip(back, CARROT_SLOT)
+  end
+end
+
+local carrotError
+local function tryCarrot()
+  local ok, err = pcall(carrotSwap)
+  if not ok then carrotError = tostring(err) end
+end
+
+-- What the swap sees, for `/ts carrot test`.
+local function carrotTest()
+  local ok, mounted = pcall(IsMounted)
+  print(string.format("|cffabd473Trueshot|r carrot: setting %s, mounted %s, in combat %s, slot 13 %s, slot 14 %s, Carrot in bags %s, fight trinket %s, last error %s",
+    tostring(TrueshotDB.carrot), ok and tostring(mounted) or ("error " .. tostring(mounted)), tostring(InCombatLockdown()),
+    tostring(GetInventoryItemID("player", 13)), tostring(GetInventoryItemID("player", CARROT_SLOT)), tostring(bagCount(CARROT)),
+    tostring(TrueshotDB.carrotBack), carrotError or "none"))
+  tryCarrot()
+end
+
+local carrotEvents = CreateFrame("Frame")
+carrotEvents:SetScript("OnEvent", function(_, event, unit)
+  if event == "PLAYER_LOGIN" then
+    TrueshotDB = TrueshotDB or {}
+    if TrueshotDB.carrot == nil then TrueshotDB.carrot = true end
+    for _, e in ipairs({ "PLAYER_MOUNT_DISPLAY_CHANGED", "UNIT_AURA", "PLAYER_REGEN_ENABLED" }) do pcall(carrotEvents.RegisterEvent, carrotEvents, e) end
+  elseif event == "UNIT_AURA" and unit ~= "player" then
+    return
+  elseif event == "PLAYER_REGEN_ENABLED" and not carrotPending then
+    return
+  else
+    tryCarrot()
+  end
+end)
+carrotEvents:RegisterEvent("PLAYER_LOGIN")
+
 -- Settings window ============================================================
 -- `/ts` on its own opens a window with every option as a checkbox and the one-off actions as
 -- buttons, so the chat commands need not be remembered (they all still work). Drag it by any empty
@@ -1179,6 +1260,7 @@ local function buildWindow()
   check("bossSound", "Boss alert sound", "The raid warning sound with the card.")
   check("autotrack", "Automatic tracking", "Out of combat, switch tracking to the type of the enemy you target.")
   check("sting", "Sting timer", "Serpent Sting time left on your target.", setSting)
+  check("carrot", "Carrot swap", "Carrot on a Stick in trinket slot 14 while mounted, your fight trinket back when you land.", function() tryCarrot() end)
   check("summary", "Fight summary", "Auto Shot report in chat after each fight.")
   heading("Recording")
   check("autolog", "Combat logging", "Turn the combat log on at every login and zone change.", function(on) if on then autolog() end end)
@@ -1211,7 +1293,7 @@ SlashCmdList.TRUESHOT = function(msg)
   local db = TrueshotDB
   msg = strtrim and strtrim(msg or "") or (msg or "")
   local key, state = msg:match("^(%a+) (o[nf]f?)$")
-  local TOGGLES = { summary = "summary", remind = "remind", boss = "boss", sting = "sting", autolog = "autolog", sound = "bossSound", autotrack = "autotrack" }
+  local TOGGLES = { summary = "summary", remind = "remind", boss = "boss", sting = "sting", autolog = "autolog", sound = "bossSound", autotrack = "autotrack", carrot = "carrot" }
   if key and TOGGLES[key] and (state == "on" or state == "off") then
     local on = state == "on"
     if key == "sting" then setSting(on) else db[TOGGLES[key]] = on end
@@ -1224,6 +1306,8 @@ SlashCmdList.TRUESHOT = function(msg)
     print(PREFIX .. (#list > 0 and table.concat(list, ", ") or "nothing to remind you of"))
   elseif msg == "boss test" then
     TrueshotBossTest()
+  elseif msg == "carrot test" then
+    carrotTest()
   elseif msg == "boss move" then
     setBossMoving(not moving)
   elseif msg == "track" then
@@ -1232,7 +1316,7 @@ SlashCmdList.TRUESHOT = function(msg)
     print(PREFIX .. statusLine())
   else
     print(PREFIX .. "/ts opens the settings window. Commands: status, remind, boss test, boss move, track, "
-      .. "and summary, remind, boss, sound, autotrack, sting or autolog followed by on or off.")
+      .. "and summary, remind, boss, sound, autotrack, sting, carrot or autolog followed by on or off.")
   end
   if win and win:IsShown() then refreshWindow() end
 end
