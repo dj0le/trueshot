@@ -942,18 +942,23 @@ end)
 trackEvents:RegisterEvent("PLAYER_LOGIN")
 
 -- Sting timer ================================================================
--- Seconds left on your Serpent Sting on the target, under the middle of the screen, red at 4 sec or
--- less and "no sting" in combat when it has run out, so you know when to recast. Forever does not let
--- an addon read the target's debuffs in combat ("Auras cannot be accessed when secret while
--- tainted", 2026-11-25), so the timer runs from your own casts, which stay readable: each Serpent
--- Sting cast starts 15 sec on the target it was cast at. A sting that missed or was resisted still
--- counts, and one another hunter put up does not. A cast with a hostile mouseover is taken to be at
--- the mouseover, as the sting macro sends it. Shown only against a hostile target.
--- `/ts sting off` turns it off.
+-- Seconds left on each of your Serpent Stings, under the middle of the screen: the target's on top,
+-- larger, with "no sting" in combat when it has none, and every other stung mob below it by name,
+-- soonest to run out first. Red at 4 sec or less, so you know when to recast. Forever does not let an
+-- addon read the target's debuffs in combat ("Auras cannot be accessed when secret while tainted",
+-- 2026-11-25), so the timers run from your own casts, which stay readable: each Serpent Sting cast
+-- starts 15 sec on the mob it was cast at (GUIDs stay plain in combat, so each mob keeps its own,
+-- checked in game 2026-11-25). A sting that missed or was resisted still counts, one another hunter
+-- put up does not, and a mob that dies keeps its line until the 15 sec are up (deaths are only in the
+-- combat log, which addons cannot read). A cast with a hostile mouseover is taken to be at the
+-- mouseover, as the sting macro sends it. `/ts sting off` turns it off.
 
 local SERPENT_STING = 1978
 local STING_SEC = 15
 local STING_RED = 4
+local STING_ROWS = 6 -- other mobs listed below the target at most
+local STING_GREEN = { 0.67, 0.83, 0.45 }
+local STING_WARN = { 1, 0.3, 0.2 }
 
 local stingFrame = CreateFrame("Frame", nil, UIParent)
 stingFrame:SetSize(300, 30)
@@ -961,22 +966,27 @@ stingFrame:SetPoint("TOP", UIParent, "CENTER", 0, -120)
 stingFrame:Hide()
 local stingText = stingFrame:CreateFontString(nil, "OVERLAY")
 stingText:SetFont(STANDARD_TEXT_FONT, 22, "OUTLINE")
-stingText:SetPoint("CENTER")
+stingText:SetPoint("TOP")
+local stingRows = {}
+for i = 1, STING_ROWS do
+  local fs = stingFrame:CreateFontString(nil, "OVERLAY")
+  fs:SetFont(STANDARD_TEXT_FONT, 18, "OUTLINE")
+  fs:SetPoint("TOP", stingText, "BOTTOM", 0, -4 - (i - 1) * 22)
+  stingRows[i] = fs
+end
 
--- A unit's GUID when the client gives it plainly, else nil (then every target shares one timer).
-local function targetGuid(unit)
-  local ok, guid = pcall(UnitGUID, unit or "target")
+-- A unit's GUID when the client gives it plainly, else nil (then every mob shares one timer).
+local function unitGuid(unit)
+  local ok, guid = pcall(UnitGUID, unit)
   if ok and plain(guid) then return guid end
   return nil
 end
 
--- When each target was last stung, by GUID ("any" when GUIDs are hidden).
-local stungAt = {}
+-- Each stung mob by GUID ("any" when GUIDs are hidden): when it was stung and its name.
+local stung = {}
 
-local function stingLeft()
-  local t = stungAt[targetGuid() or "any"]
-  if not t then return 0 end
-  return math.max(0, t + STING_SEC - GetTime())
+local function left(s)
+  return math.max(0, s.at + STING_SEC - GetTime())
 end
 
 local stingElapsed = 0
@@ -984,17 +994,39 @@ local function stingTick(_, elapsed)
   stingElapsed = stingElapsed + elapsed
   if stingElapsed < 0.1 then return end
   stingElapsed = 0
-  if not UnitExists("target") or not UnitCanAttack("player", "target") or UnitIsDead("target") then
+  -- The target's line.
+  local hostile = UnitExists("target") and UnitCanAttack("player", "target") and not UnitIsDead("target")
+  local target = hostile and (unitGuid("target") or "any") or nil
+  local mine = target and stung[target]
+  if not hostile then
     stingText:SetText("")
-    return
-  end
-  local left = stingLeft()
-  if left == 0 then
-    stingText:SetTextColor(1, 0.3, 0.2)
+  elseif not mine or left(mine) == 0 then
+    stingText:SetTextColor(unpack(STING_WARN))
     stingText:SetText(InCombatLockdown() and "no sting" or "")
   else
-    if left <= STING_RED then stingText:SetTextColor(1, 0.3, 0.2) else stingText:SetTextColor(0.67, 0.83, 0.45) end
-    stingText:SetText(string.format("Sting %d", math.ceil(left)))
+    local l = left(mine)
+    stingText:SetTextColor(unpack(l <= STING_RED and STING_WARN or STING_GREEN))
+    stingText:SetText(string.format("Sting %d", math.ceil(l)))
+  end
+  -- Every other mob with a sting still running, soonest out first.
+  local others = {}
+  for guid, s in pairs(stung) do
+    if left(s) == 0 then
+      stung[guid] = nil
+    elseif guid ~= target then
+      others[#others + 1] = s
+    end
+  end
+  table.sort(others, function(a, b) return a.at < b.at end)
+  for i, fs in ipairs(stingRows) do
+    local s = others[i]
+    if s then
+      local l = left(s)
+      fs:SetTextColor(unpack(l <= STING_RED and STING_WARN or { 0.85, 0.85, 0.85 }))
+      fs:SetText(string.format("%s %d", s.name, math.ceil(l)))
+    else
+      fs:SetText("")
+    end
   end
 end
 
@@ -1011,7 +1043,8 @@ stingEvents:SetScript("OnEvent", function(_, event, unit, _, spellID)
   elseif unit == "player" and plain(spellID) and spellName(spellID) == spellName(SERPENT_STING) then
     -- The sting macro sends it at a hostile mouseover first, else at the target.
     local at = UnitExists("mouseover") and UnitCanAttack("player", "mouseover") and not UnitIsDead("mouseover") and "mouseover" or "target"
-    stungAt[targetGuid(at) or "any"] = GetTime()
+    local ok, name = pcall(UnitName, at)
+    stung[unitGuid(at) or "any"] = { at = GetTime(), name = (ok and plain(name) and name) or "Sting" }
   end
 end)
 stingEvents:RegisterEvent("PLAYER_LOGIN")
