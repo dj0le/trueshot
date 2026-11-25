@@ -558,45 +558,115 @@ end)
 summaryEvents:RegisterEvent("PLAYER_LOGIN")
 TrueshotSummarize = summarize
 
+-- Card look =================================================================
+-- The boss card and the settings window share one look: a dark panel with a coloured border, all
+-- text 16 px or larger. A client without BackdropTemplate gets the panel without the border.
+
+local TS_GREEN = { 0.67, 0.83, 0.45 }
+local TS_RED = { 1, 0.3, 0.2 }
+local TS_GOLD = { 1, 0.82, 0 }
+local TS_GREY = { 0.78, 0.78, 0.78 }
+local BACKDROP = BackdropTemplateMixin and "BackdropTemplate" or nil
+
+local function text(parent, size, color, flags)
+  local fs = parent:CreateFontString(nil, "OVERLAY")
+  fs:SetFont(STANDARD_TEXT_FONT, size, flags or "")
+  fs:SetTextColor(unpack(color or { 1, 1, 1 }))
+  fs:SetJustifyH("LEFT")
+  return fs
+end
+
+local function cardBackdrop(f)
+  if f.SetBackdrop then
+    f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 2 })
+    f:SetBackdropColor(0.06, 0.06, 0.08, 0.92)
+  else
+    local bg = f:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    bg:SetColorTexture(0.06, 0.06, 0.08, 0.92)
+  end
+end
+
+local function cardBorder(f, color)
+  if f.SetBackdropBorderColor then f:SetBackdropBorderColor(unpack(color)) end
+end
+
+-- A frame's position as saved in TrueshotDB[key], and back.
+local function savePos(f, key)
+  local point, _, relPoint, x, y = f:GetPoint()
+  TrueshotDB[key] = { point, relPoint, x, y }
+end
+
+local function loadPos(f, key)
+  local p = TrueshotDB[key]
+  if type(p) ~= "table" then return end
+  f:ClearAllPoints()
+  f:SetPoint(p[1], UIParent, p[2], p[3], p[4])
+end
+
+local function spellIcon(id)
+  if C_Spell and C_Spell.GetSpellTexture then return C_Spell.GetSpellTexture(id) end
+  return GetSpellTexture and GetSpellTexture(id)
+end
+
 -- Boss alert =================================================================
 -- Dungeon bosses look like any other elite, but the game fires ENCOUNTER_START when a boss is pulled
--- (every boss in the Razorfen Downs runs of 2026-11-21 did, rares included). Trueshot then shows the
--- boss's name in the middle of the screen and whether Rapid Fire and Berserking are ready. If both
--- were ready and neither has gone off a few seconds in (a press during an Aimed Shot cast fails with
--- "Another action is in progress"), it says so once more. `/ts boss off` turns it off, `/ts boss test`
--- shows it.
+-- (every boss in the Razorfen Downs runs of 2026-11-21 did, rares included). Trueshot then shows a
+-- card near the top of the screen: the boss's name and a row per cooldown (Rapid Fire, Berserking)
+-- with "Ready" or the time left, counting down while the card is up, and plays the raid warning
+-- sound. If both were ready and neither has gone off a few seconds in (a press during an Aimed Shot
+-- cast fails with "Another action is in progress"), the card comes back with a red border and the
+-- sound again. The card can be dragged elsewhere from the settings window ("Move boss alert").
+-- `/ts boss off` turns it off, `/ts boss test` shows it.
 
 local COOLDOWNS = {
   { id = 3045, name = "Rapid Fire", sec = 300 },
   { id = 20554, name = "Berserking", sec = 180 },
 }
 local NUDGE_AFTER = 4 -- seconds into the pull before "still ready"
-local ALERT_SEC = 5
+local ALERT_SEC = 6
+local ROW_H = 40
+local TOP_H = 56
 
-local bossFrame = CreateFrame("Frame", nil, UIParent)
-bossFrame:SetSize(800, 90)
+local bossFrame = CreateFrame("Frame", "TrueshotBossCard", UIParent, BACKDROP)
+bossFrame:SetSize(360, TOP_H + 12)
 bossFrame:SetPoint("TOP", UIParent, "TOP", 0, -120)
+bossFrame:SetFrameStrata("HIGH")
+bossFrame:SetClampedToScreen(true)
+bossFrame:SetMovable(true)
+bossFrame:EnableMouse(false)
 bossFrame:Hide()
-local bossTitle = bossFrame:CreateFontString(nil, "OVERLAY")
-bossTitle:SetFont(STANDARD_TEXT_FONT, 34, "OUTLINE")
-bossTitle:SetPoint("TOP")
-bossTitle:SetTextColor(1, 0.3, 0.2)
-local bossLine = bossFrame:CreateFontString(nil, "OVERLAY")
-bossLine:SetFont(STANDARD_TEXT_FONT, 22, "OUTLINE")
-bossLine:SetPoint("TOP", bossTitle, "BOTTOM", 0, -6)
-bossLine:SetTextColor(0.67, 0.83, 0.45)
+cardBackdrop(bossFrame)
+cardBorder(bossFrame, TS_GREEN)
+local bossTitle = text(bossFrame, 26, TS_GOLD)
+bossTitle:SetPoint("TOPLEFT", 18, -16)
+bossTitle:SetPoint("RIGHT", -18, 0)
+local bossNote = text(bossFrame, 16, TS_GREY)
+bossNote:SetPoint("TOPLEFT", 18, -TOP_H)
+bossNote:SetPoint("RIGHT", -18, 0)
+
+local bossRows = {}
+local function bossRow(i)
+  if bossRows[i] then return bossRows[i] end
+  local y = -TOP_H - (i - 1) * ROW_H
+  local icon = bossFrame:CreateTexture(nil, "ARTWORK")
+  icon:SetSize(32, 32)
+  icon:SetPoint("TOPLEFT", 18, y)
+  local name = text(bossFrame, 20, { 1, 1, 1 })
+  name:SetPoint("LEFT", icon, "RIGHT", 12, 0)
+  local status = text(bossFrame, 20, TS_GREEN)
+  status:SetJustifyH("RIGHT")
+  status:SetPoint("RIGHT", bossFrame, "RIGHT", -18, 0)
+  status:SetPoint("TOP", icon, "TOP", 0, -6)
+  bossRows[i] = { icon = icon, name = name, status = status }
+  return bossRows[i]
+end
+
 local bossHide
+local moving = false
 -- GetTime() of each cooldown's last cast this login, the fallback when the cooldown API is secret.
 local lastCast = {}
 local encounter
-
-local function showBoss(title, line)
-  bossTitle:SetText(title)
-  bossLine:SetText(line or "")
-  bossFrame:Show()
-  if bossHide then bossHide:Cancel() end
-  bossHide = C_Timer.NewTimer(ALERT_SEC, function() bossFrame:Hide() end)
-end
 
 -- Seconds until the spell is ready (0 when ready), from the cooldown API when it gives plain
 -- numbers, else from the last cast seen this login.
@@ -628,47 +698,134 @@ local function cooldowns()
   return out
 end
 
-local function cooldownLine(list)
-  local ready, waiting = {}, {}
-  for _, c in ipairs(list) do
+-- Fills the card's rows from the cooldowns as they are now and sizes the card to fit.
+local function renderBoss()
+  local list = cooldowns()
+  for i, c in ipairs(list) do
+    local row = bossRow(i)
+    row.icon:SetTexture(spellIcon(c.cd.id))
+    row.name:SetText(c.cd.name)
     if c.left < 1 then
-      ready[#ready + 1] = c.cd.name
+      row.status:SetText("Ready")
+      row.status:SetTextColor(unpack(TS_GREEN))
     else
-      waiting[#waiting + 1] = string.format("%s in %d:%02d", c.cd.name, math.floor(c.left / 60), math.floor(c.left % 60))
+      row.status:SetText(string.format("%d:%02d", math.floor(c.left / 60), math.floor(c.left % 60)))
+      row.status:SetTextColor(unpack(TS_GREY))
     end
+    row.icon:Show(); row.name:Show(); row.status:Show()
   end
-  local parts = {}
-  if #ready > 0 then parts[#parts + 1] = table.concat(ready, " + ") .. " ready" end
-  if #waiting > 0 then parts[#parts + 1] = table.concat(waiting, ", ") end
-  return table.concat(parts, "   /   "), #ready
+  for i = #list + 1, #bossRows do
+    local row = bossRows[i]
+    row.icon:Hide(); row.name:Hide(); row.status:Hide()
+  end
+  local note = ""
+  if moving then
+    note = "Drag the card, then press Done moving."
+  elseif #list == 0 then
+    note = "No cooldowns learned yet."
+  end
+  bossNote:SetText(note)
+  local h = TOP_H + #list * ROW_H + 8
+  if note ~= "" then
+    bossNote:ClearAllPoints()
+    bossNote:SetPoint("TOPLEFT", 18, -h)
+    bossNote:SetPoint("RIGHT", -18, 0)
+    h = h + 30
+  end
+  bossFrame:SetHeight(h)
+end
+
+local bossElapsed = 0
+bossFrame:SetScript("OnUpdate", function(_, elapsed)
+  bossElapsed = bossElapsed + elapsed
+  if bossElapsed < 0.2 then return end
+  bossElapsed = 0
+  pcall(renderBoss)
+end)
+
+local fadeIn = bossFrame:CreateAnimationGroup()
+local fadeInAlpha = fadeIn:CreateAnimation("Alpha")
+fadeInAlpha:SetFromAlpha(0)
+fadeInAlpha:SetToAlpha(1)
+fadeInAlpha:SetDuration(0.15)
+local fadeOut = bossFrame:CreateAnimationGroup()
+local fadeOutAlpha = fadeOut:CreateAnimation("Alpha")
+fadeOutAlpha:SetFromAlpha(1)
+fadeOutAlpha:SetToAlpha(0)
+fadeOutAlpha:SetDuration(0.6)
+fadeOut:SetScript("OnFinished", function() bossFrame:Hide() end)
+
+local function bossSound()
+  if not TrueshotDB.bossSound then return end
+  pcall(PlaySound, SOUNDKIT and SOUNDKIT.RAID_WARNING or 8959, "Master")
+end
+
+local function showBoss(title, urgent)
+  if moving then return end
+  bossTitle:SetText(title)
+  cardBorder(bossFrame, urgent and TS_RED or TS_GREEN)
+  renderBoss()
+  fadeOut:Stop()
+  if not bossFrame:IsShown() then
+    bossFrame:Show()
+    fadeIn:Play()
+  end
+  bossSound()
+  if bossHide then bossHide:Cancel() end
+  bossHide = C_Timer.NewTimer(ALERT_SEC, function() fadeOut:Play() end)
 end
 
 local function bossStart(name)
   local list = cooldowns()
-  local line, ready = cooldownLine(list)
   local id = { start = GetTime() }
   encounter = id
   local readyAtPull = {}
   for _, c in ipairs(list) do
     if c.left < 1 then readyAtPull[#readyAtPull + 1] = c.cd end
   end
-  showBoss("BOSS: " .. (name or "?"), line)
-  if ready == 0 then return end
+  showBoss(name or "Boss", false)
+  if #readyAtPull == 0 then return end
   C_Timer.After(NUDGE_AFTER, function()
     if encounter ~= id then return end
-    local still = {}
+    local still = 0
     for _, cd in ipairs(readyAtPull) do
-      if not lastCast[cd.id] or lastCast[cd.id] < id.start then still[#still + 1] = cd.name end
+      if not lastCast[cd.id] or lastCast[cd.id] < id.start then still = still + 1 end
     end
-    if #still == #readyAtPull then showBoss("COOLDOWNS!", table.concat(still, " + ") .. " still ready") end
+    if still == #readyAtPull then showBoss("Use your cooldowns!", true) end
   end)
 end
+
+-- Move mode: the card stays up and can be dragged; its spot is saved in TrueshotDB.bossPos.
+local function setBossMoving(on)
+  moving = on
+  if bossHide then bossHide:Cancel() end
+  fadeOut:Stop()
+  fadeIn:Stop()
+  bossFrame:EnableMouse(on)
+  if on then
+    bossTitle:SetText("Boss alert")
+    cardBorder(bossFrame, { 1, 1, 1 })
+    renderBoss()
+    bossFrame:SetAlpha(1)
+    bossFrame:Show()
+  else
+    bossFrame:Hide()
+  end
+end
+bossFrame:RegisterForDrag("LeftButton")
+bossFrame:SetScript("OnDragStart", function(self) if moving then self:StartMoving() end end)
+bossFrame:SetScript("OnDragStop", function(self)
+  self:StopMovingOrSizing()
+  savePos(self, "bossPos")
+end)
 
 local bossEvents = CreateFrame("Frame")
 bossEvents:SetScript("OnEvent", function(_, event, a, b, c)
   if event == "PLAYER_LOGIN" then
     TrueshotDB = TrueshotDB or {}
     if TrueshotDB.boss == nil then TrueshotDB.boss = true end
+    if TrueshotDB.bossSound == nil then TrueshotDB.bossSound = true end
+    loadPos(bossFrame, "bossPos")
     if select(2, UnitClass("player")) ~= "HUNTER" then return end
     for _, e in ipairs({ "ENCOUNTER_START", "ENCOUNTER_END", "UNIT_SPELLCAST_SUCCEEDED" }) do pcall(bossEvents.RegisterEvent, bossEvents, e) end
   elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
@@ -687,35 +844,362 @@ end)
 bossEvents:RegisterEvent("PLAYER_LOGIN")
 TrueshotBossTest = function() bossStart("Test Boss") end
 
+-- Tracking macro =============================================================
+-- One button for the right tracking. Trueshot keeps a character macro named "TrueshotTrack" whose
+-- /cast follows your target's creature type, rewritten out of combat whenever the target changes
+-- (macros cannot be edited in combat, so a pull keeps the last one). `/ts track` makes the macro;
+-- drag it to a bar. A target with no tracking of its own (critters, mechanicals) leaves it as it
+-- was.
+
+local TRACK_MACRO = "TrueshotTrack"
+local TRACKING = {
+  Beast = 1494, Humanoid = 19883, Undead = 19884, Demon = 19878,
+  Elemental = 19880, Giant = 19882, Dragonkin = 19879,
+}
+
+-- The tracking spell for the target, or nil when it has none or the player has not learned it.
+local function trackSpell()
+  if not UnitExists("target") then return nil end
+  local kind = UnitCreatureType("target")
+  if not plain(kind) then return nil end
+  local id = TRACKING[kind]
+  if id and knows(id) then return id end
+  return nil
+end
+
+local function trackBody(id)
+  return "#showtooltip\n/cast " .. spellName(id)
+end
+
+local function updateTrack()
+  if InCombatLockdown() then return end
+  local index = GetMacroIndexByName(TRACK_MACRO)
+  local id = trackSpell()
+  if index == 0 or not id then return end
+  local body = trackBody(id)
+  if GetMacroBody(index) ~= body then EditMacro(index, TRACK_MACRO, nil, body) end
+end
+
+local function makeTrack()
+  if InCombatLockdown() then
+    print("|cffabd473Trueshot|r: leave combat first")
+    return
+  end
+  if GetMacroIndexByName(TRACK_MACRO) == 0 then
+    local ok, index = pcall(CreateMacro, TRACK_MACRO, "INV_Misc_QuestionMark", trackBody(trackSpell() or TRACKING.Beast), true)
+    if not ok or not index or index == 0 then
+      print("|cffabd473Trueshot|r: could not make the macro (are your character macro slots full?)")
+      return
+    end
+  end
+  updateTrack()
+  print("|cffabd473Trueshot|r: macro " .. TRACK_MACRO .. " is ready under character macros; drag it to a bar")
+end
+
+-- The name and active flag of minimap tracking entry i, from the table or the multi-value form.
+local function trackingEntry(i)
+  local a, _, c = C_Minimap.GetTrackingInfo(i)
+  if type(a) == "table" then return a.name, a.active end
+  return a, c
+end
+
+-- Automatic tracking: out of combat, targeting an enemy switches the minimap tracking to its creature
+-- type through C_Minimap.SetTracking, with no keypress (tested in game 2026-11-25: the call is not
+-- blocked, and hunter tracking sits in the minimap list beside the town services). Not in combat: a Track spell is a cast, and switching on every
+-- target change mid-fight could cost shots. The macro above covers combat. `/ts autotrack off`
+-- turns it off.
+local function autoTrack()
+  if not TrueshotDB.autotrack or InCombatLockdown() then return end
+  if not (C_Minimap and C_Minimap.GetNumTrackingTypes and C_Minimap.SetTracking) then return end
+  if not UnitExists("target") or not UnitCanAttack("player", "target") or UnitIsDead("target") then return end
+  local id = trackSpell()
+  if not id then return end
+  local want = spellName(id)
+  local count = C_Minimap.GetNumTrackingTypes()
+  if not plain(count) then return end
+  for i = 1, count do
+    local ok, name, active = pcall(trackingEntry, i)
+    if ok and plain(name) and name == want then
+      if not active then C_Minimap.SetTracking(i, true) end
+      return
+    end
+  end
+end
+
+local trackEvents = CreateFrame("Frame")
+trackEvents:SetScript("OnEvent", function(_, event)
+  if event == "PLAYER_LOGIN" then
+    TrueshotDB = TrueshotDB or {}
+    if TrueshotDB.autotrack == nil then TrueshotDB.autotrack = true end
+    if select(2, UnitClass("player")) ~= "HUNTER" then return end
+    trackEvents:RegisterEvent("PLAYER_TARGET_CHANGED")
+    trackEvents:RegisterEvent("PLAYER_REGEN_ENABLED")
+  else
+    pcall(updateTrack)
+    pcall(autoTrack)
+  end
+end)
+trackEvents:RegisterEvent("PLAYER_LOGIN")
+
+-- Sting timer ================================================================
+-- Seconds left on your Serpent Sting on the target, under the middle of the screen, red at 4 sec or
+-- less and "no sting" in combat when it has run out, so you know when to recast. Forever does not let
+-- an addon read the target's debuffs in combat ("Auras cannot be accessed when secret while
+-- tainted", 2026-11-25), so the timer runs from your own casts, which stay readable: each Serpent
+-- Sting cast starts 15 sec on the target it was cast at. A sting that missed or was resisted still
+-- counts, and one another hunter put up does not. A cast with a hostile mouseover is taken to be at
+-- the mouseover, as the sting macro sends it. Shown only against a hostile target.
+-- `/ts sting off` turns it off.
+
+local SERPENT_STING = 1978
+local STING_SEC = 15
+local STING_RED = 4
+
+local stingFrame = CreateFrame("Frame", nil, UIParent)
+stingFrame:SetSize(300, 30)
+stingFrame:SetPoint("TOP", UIParent, "CENTER", 0, -120)
+stingFrame:Hide()
+local stingText = stingFrame:CreateFontString(nil, "OVERLAY")
+stingText:SetFont(STANDARD_TEXT_FONT, 22, "OUTLINE")
+stingText:SetPoint("CENTER")
+
+-- A unit's GUID when the client gives it plainly, else nil (then every target shares one timer).
+local function targetGuid(unit)
+  local ok, guid = pcall(UnitGUID, unit or "target")
+  if ok and plain(guid) then return guid end
+  return nil
+end
+
+-- When each target was last stung, by GUID ("any" when GUIDs are hidden).
+local stungAt = {}
+
+local function stingLeft()
+  local t = stungAt[targetGuid() or "any"]
+  if not t then return 0 end
+  return math.max(0, t + STING_SEC - GetTime())
+end
+
+local stingElapsed = 0
+local function stingTick(_, elapsed)
+  stingElapsed = stingElapsed + elapsed
+  if stingElapsed < 0.1 then return end
+  stingElapsed = 0
+  if not UnitExists("target") or not UnitCanAttack("player", "target") or UnitIsDead("target") then
+    stingText:SetText("")
+    return
+  end
+  local left = stingLeft()
+  if left == 0 then
+    stingText:SetTextColor(1, 0.3, 0.2)
+    stingText:SetText(InCombatLockdown() and "no sting" or "")
+  else
+    if left <= STING_RED then stingText:SetTextColor(1, 0.3, 0.2) else stingText:SetTextColor(0.67, 0.83, 0.45) end
+    stingText:SetText(string.format("Sting %d", math.ceil(left)))
+  end
+end
+
+local stingEvents = CreateFrame("Frame")
+stingEvents:SetScript("OnEvent", function(_, event, unit, _, spellID)
+  if event == "PLAYER_LOGIN" then
+    TrueshotDB = TrueshotDB or {}
+    TrueshotDB.stingRead = nil
+    if TrueshotDB.sting == nil then TrueshotDB.sting = true end
+    if select(2, UnitClass("player")) ~= "HUNTER" then return end
+    stingEvents:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
+    stingFrame:SetScript("OnUpdate", stingTick)
+    if TrueshotDB.sting then stingFrame:Show() end
+  elseif unit == "player" and plain(spellID) and spellName(spellID) == spellName(SERPENT_STING) then
+    -- The sting macro sends it at a hostile mouseover first, else at the target.
+    local at = UnitExists("mouseover") and UnitCanAttack("player", "mouseover") and not UnitIsDead("mouseover") and "mouseover" or "target"
+    stungAt[targetGuid(at) or "any"] = GetTime()
+  end
+end)
+stingEvents:RegisterEvent("PLAYER_LOGIN")
+
+-- Settings window ============================================================
+-- `/ts` on its own opens a window with every option as a checkbox and the one-off actions as
+-- buttons, so the chat commands need not be remembered (they all still work). Drag it by any empty
+-- part; Escape or the X closes it. Its spot is saved in TrueshotDB.windowPos.
+
+local PREFIX = "|cffabd473Trueshot|r: "
+local WIN_W = 580
+
+local buttonFont = CreateFont("TrueshotButtonFont")
+buttonFont:SetFont(STANDARD_TEXT_FONT, 16, "")
+buttonFont:SetTextColor(1, 0.82, 0)
+
+local function setSting(on)
+  TrueshotDB.sting = on
+  if on then stingFrame:Show() else stingFrame:Hide() end
+end
+
+local function statusLine()
+  local db = TrueshotDB
+  return string.format("Combat log %s.  This session: %d sheet rows, %d presses.  %d sessions saved.",
+    LoggingCombat() and "on" or "OFF", session and #session.rows or 0, session and #session.presses or 0, #(db.sessions or {}))
+end
+
+local win, winStatus, moveButton
+local winChecks = {}
+
+local function refreshWindow()
+  winStatus:SetText(statusLine())
+  for _, cb in ipairs(winChecks) do cb:SetChecked(TrueshotDB[cb.key] and true or false) end
+  moveButton:SetText(moving and "Done moving" or "Move boss alert")
+end
+
+local function buildWindow()
+  win = CreateFrame("Frame", "TrueshotWindow", UIParent, BACKDROP)
+  win:SetWidth(WIN_W)
+  win:SetPoint("CENTER")
+  win:SetFrameStrata("DIALOG")
+  win:SetClampedToScreen(true)
+  win:SetMovable(true)
+  win:EnableMouse(true)
+  win:RegisterForDrag("LeftButton")
+  win:SetScript("OnDragStart", win.StartMoving)
+  win:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    savePos(self, "windowPos")
+  end)
+  cardBackdrop(win)
+  cardBorder(win, TS_GREEN)
+  loadPos(win, "windowPos")
+  tinsert(UISpecialFrames, "TrueshotWindow")
+
+  local close = CreateFrame("Button", nil, win, "UIPanelCloseButton")
+  close:SetPoint("TOPRIGHT", -4, -4)
+
+  local title = text(win, 24, TS_GREEN)
+  title:SetPoint("TOPLEFT", 20, -18)
+  title:SetText("Trueshot")
+  winStatus = text(win, 16, TS_GREY)
+  winStatus:SetPoint("TOPLEFT", 20, -52)
+  winStatus:SetWidth(WIN_W - 40)
+
+  local y = -96
+  local function heading(label)
+    local h = text(win, 18, TS_GOLD)
+    h:SetPoint("TOPLEFT", 20, y)
+    h:SetText(label)
+    y = y - 32
+  end
+
+  local function check(key, label, desc, onChange)
+    local cb = CreateFrame("CheckButton", nil, win, "UICheckButtonTemplate")
+    cb:SetSize(30, 30)
+    cb:SetPoint("TOPLEFT", 16, y + 4)
+    -- The template's own label (text or Text, by client) is replaced by the 16 px one below.
+    for _, k in ipairs({ "text", "Text" }) do
+      if type(cb[k]) == "table" and cb[k].SetText then cb[k]:SetText("") end
+    end
+    cb.key = key
+    local name = text(win, 16, { 1, 1, 1 })
+    name:SetPoint("TOPLEFT", 54, y)
+    name:SetText(label)
+    local d = text(win, 16, TS_GREY)
+    d:SetPoint("TOPLEFT", 54, y - 22)
+    d:SetWidth(WIN_W - 74)
+    d:SetText(desc)
+    cb:SetScript("OnClick", function(self)
+      local on = self:GetChecked() and true or false
+      TrueshotDB[key] = on
+      if onChange then onChange(on) end
+    end)
+    winChecks[#winChecks + 1] = cb
+    -- A description that wraps pushes the next row down instead of running into it.
+    local dh = d:GetStringHeight()
+    y = y - 22 - ((dh and dh > 0) and dh or 20) - 14
+  end
+
+  local col = 0
+  local function button(label, onClick)
+    local b = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
+    b:SetSize((WIN_W - 52) / 2, 32)
+    b:SetPoint("TOPLEFT", 20 + col * ((WIN_W - 52) / 2 + 12), y)
+    b:SetNormalFontObject(buttonFont)
+    b:SetHighlightFontObject(buttonFont)
+    b:SetDisabledFontObject(buttonFont)
+    b:SetText(label)
+    b:SetScript("OnClick", function()
+      onClick(b)
+      refreshWindow()
+    end)
+    col = col + 1
+    if col == 2 then
+      col = 0
+      y = y - 42
+    end
+    return b
+  end
+  local function endButtons()
+    if col ~= 0 then
+      col = 0
+      y = y - 42
+    end
+    y = y - 10
+  end
+
+  heading("Alerts")
+  check("remind", "Pre-pull reminders", "Pet, Aspect and ammo, when you target an enemy out of combat.")
+  check("boss", "Boss alert", "A card with your cooldowns when a boss is pulled.")
+  check("bossSound", "Boss alert sound", "The raid warning sound with the card.")
+  check("autotrack", "Automatic tracking", "Out of combat, switch tracking to the type of the enemy you target.")
+  check("sting", "Sting timer", "Serpent Sting time left on your target.", setSting)
+  check("summary", "Fight summary", "Auto Shot report in chat after each fight.")
+  heading("Recording")
+  check("autolog", "Combat logging", "Turn the combat log on at every login and zone change.", function(on) if on then autolog() end end)
+  y = y - 6
+  heading("Actions")
+  button("Test boss alert", function() TrueshotBossTest() end)
+  moveButton = button("Move boss alert", function() setBossMoving(not moving) end)
+  button("Show reminders", function()
+    local list = TrueshotReminders()
+    print(PREFIX .. (#list > 0 and table.concat(list, ", ") or "nothing to remind you of"))
+  end)
+  button("Make tracking macro", function() makeTrack() end)
+  endButtons()
+
+  win:SetHeight(-y + 10)
+  -- A new frame starts shown; the toggle below decides.
+  win:Hide()
+  win:SetScript("OnShow", refreshWindow)
+  win:SetScript("OnHide", function() if moving then setBossMoving(false) end end)
+end
+
+local function toggleWindow()
+  if not win then buildWindow() end
+  if win:IsShown() then win:Hide() else win:Show() end
+end
+
 SLASH_TRUESHOT1 = "/trueshot"
 SLASH_TRUESHOT2 = "/ts"
 SlashCmdList.TRUESHOT = function(msg)
   local db = TrueshotDB
-  if msg == "summary off" or msg == "summary on" then
-    db.summary = msg == "summary on"
-  end
-  if msg == "remind off" or msg == "remind on" then
-    db.remind = msg == "remind on"
-  end
-  if msg == "remind" then
+  msg = strtrim and strtrim(msg or "") or (msg or "")
+  local key, state = msg:match("^(%a+) (o[nf]f?)$")
+  local TOGGLES = { summary = "summary", remind = "remind", boss = "boss", sting = "sting", autolog = "autolog", sound = "bossSound", autotrack = "autotrack" }
+  if key and TOGGLES[key] and (state == "on" or state == "off") then
+    local on = state == "on"
+    if key == "sting" then setSting(on) else db[TOGGLES[key]] = on end
+    if key == "autolog" and on then autolog() end
+    print(PREFIX .. key .. " " .. state)
+  elseif msg == "" then
+    toggleWindow()
+  elseif msg == "remind" then
     local list = TrueshotReminders()
-    print("|cffabd473Trueshot|r: " .. (#list > 0 and table.concat(list, ", ") or "nothing to remind you of"))
-    return
-  end
-  if msg == "boss off" or msg == "boss on" then
-    db.boss = msg == "boss on"
-  end
-  if msg == "boss test" then
+    print(PREFIX .. (#list > 0 and table.concat(list, ", ") or "nothing to remind you of"))
+  elseif msg == "boss test" then
     TrueshotBossTest()
-    return
+  elseif msg == "boss move" then
+    setBossMoving(not moving)
+  elseif msg == "track" then
+    makeTrack()
+  elseif msg == "status" then
+    print(PREFIX .. statusLine())
+  else
+    print(PREFIX .. "/ts opens the settings window. Commands: status, remind, boss test, boss move, track, "
+      .. "and summary, remind, boss, sound, autotrack, sting or autolog followed by on or off.")
   end
-  if msg == "autolog off" or msg == "autolog on" then
-    db.autolog = msg == "autolog on"
-    if db.autolog then autolog() end
-  end
-  print(string.format(
-    "|cffabd473Trueshot|r: %d rows and %d presses this session, %d sessions saved, combat logging %s, autolog %s, reminders %s, fight summary %s, boss alert %s",
-    session and #session.rows or 0, session and #session.presses or 0, #db.sessions, LoggingCombat() and "on" or "off", db.autolog and "on" or "off",
-    db.remind and "on" or "off", db.summary and "on" or "off", db.boss and "on" or "off"
-  ))
+  if win and win:IsShown() then refreshWindow() end
 end
