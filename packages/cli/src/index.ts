@@ -44,6 +44,7 @@ import {
   type SimConfigInput,
   type SimResult,
 } from "@trueshot/engine";
+import { replay, summarize } from "./audit";
 import { claims, drift } from "./claims";
 import { type FightReview, listFights, review } from "./review";
 import { actionsToml, buildToml, loadConfig } from "./toml";
@@ -106,6 +107,9 @@ const USAGE = [
   "  bun run sim claims [--hunter name] [--patch id|all] [--compare id] [--db file]",
   "                                                        claimed vs reality on one patch (default the current one); --compare:",
   "                                                        each measurement on that patch against --patch's, and what moved",
+  "  bun run sim audit [--hunter name] [--since YYYY-MM-DD] [--db file]",
+  "                                                        each logged non-crit hit replayed in the engine with the addon's sheet in",
+  "                                                        force: logged damage over the engine's, before armor, and armor (task 74)",
   "  bun run sim review [fight] [--hunter name] [--patch id] [--config file.toml] [--db file]",
   "                                                        the stored fights, or one fight's casts, Auto Shot timing, uptimes, mana",
   "                                                        and movement; --config also sims it at the logged length and target level",
@@ -386,6 +390,28 @@ function printClaims(game: GameData, dbPath: string, hunter: string | undefined,
   );
 }
 
+function printAudit(game: GameData, dbPath: string, hunterName: string | undefined, since: string | undefined): void {
+  const db = openStore(dbPath);
+  // The hunter by name, or the one whose addon saved the most sheets.
+  const guid = hunterName
+    ? db.query<{ guid: string }, [string]>("SELECT guid FROM units WHERE name = ? AND kind = 'hunter'").get(hunterName)?.guid
+    : db.query<{ guid: string }, []>("SELECT guid FROM sheets GROUP BY guid ORDER BY count(*) DESC LIMIT 1").get()?.guid;
+  if (!guid) throw new Error(hunterName ? `no hunter named ${hunterName} in the store` : "no character sheets in the store");
+  const from = since ? Date.parse(`${since}T00:00:00Z`) : 0;
+  if (Number.isNaN(from)) throw new Error(`--since: not a date: ${since}`);
+  const { rows, skipped } = replay(game, db, guid, from);
+  const { lines, plain, beasts } = summarize(rows);
+  console.log(`\nLogged damage over the engine's, before armor${since ? ` since ${since}` : ""}: ${rows.length} hits replayed, ${plain} plain targets and ${beasts} beasts`);
+  console.log(`Skipped: ${Object.entries(skipped).map(([k, v]) => `${v} ${k}`).join(", ") || "none"}\n`);
+  console.log(
+    table(
+      [["Ability", "Targets", "Hits", "Logged / engine", "Armor logged / engine"], ...lines.map((l) => [l.ability, l.group, String(l.hits), `${fmt(l.ratio, 3)} ± ${fmt(l.ci, 3)}`, l.armor === undefined ? "" : fmt(l.armor, 3)])],
+      2,
+    ),
+  );
+  console.log("\nBeasts run about 1.05 (Troll Beast Slaying). Improved Tracking adds its percent on the tracked type, so use --since before it was learned for the cleanest check.");
+}
+
 function printFights(db: ReturnType<typeof openStore>, hunter: string | undefined, patches: Patch[], patchId: string | undefined): void {
   const patchOf = patchOfLine(db, patches);
   const fights = listFights(db, hunter).filter((f) => !patchId || patchId === "all" || patchOf(f.file, f.startTs).id === patchId);
@@ -561,6 +587,7 @@ async function main(argv: string[]): Promise<void> {
       patch: { type: "string" },
       compare: { type: "string" },
       "utc-offset": { type: "string" },
+      since: { type: "string" },
     },
   });
   const [command, ...paths] = positionals;
@@ -648,6 +675,8 @@ async function main(argv: string[]): Promise<void> {
     await ingestLogs(paths, flags.db ?? DEFAULT_DB, flags.watch ?? false, flags.sheets, offset);
   } else if (command === "patches" && paths.length === 0) {
     printPatches(openStore(flags.db ?? DEFAULT_DB), await loadPatches());
+  } else if (command === "audit" && paths.length === 0) {
+    printAudit(game, flags.db ?? DEFAULT_DB, flags.hunter, flags.since);
   } else if (command === "claims" && paths.length === 0) {
     printClaims(game, flags.db ?? DEFAULT_DB, flags.hunter, await loadPatches(), flags.patch, flags.compare);
   } else if (command === "review" && paths.length <= 1) {

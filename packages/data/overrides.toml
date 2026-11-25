@@ -613,22 +613,26 @@ procPpm = 10
 confidence = "guess"
 source = "Badge of the Swarmguard: 'a chance on melee or ranged attack'; client proc chance 101 (set by the server). 10 procs per minute is a placeholder"
 
-# Fire traps: 10% of ranged attack power over the trap's whole damage, split over the ticks; Explosive
-# Trap's initial hit takes another 10%. The client effects carry no coefficient.
+# Fire traps: Immolation Trap's ticks take 10% of ranged attack power over the trap's 5 ticks, and
+# Explosive Trap's initial hit takes 10%. The client effects carry no coefficient. Explosive Trap's
+# burn takes none: wowsims/forever gives it 10% over 10 ticks, but rank 1 ticks in the logs
+# (2026-11-05 to 2026-11-25, 983 ticks by every logged hunter) average 15.6 against the client's 15
+# at any attack power; Flipp's sit at 13 to 16 with 650 to 800 ranged attack power, where 1% a tick
+# would give 21 to 23 (task 74). Ranks 2 and 3 are assumed to match.
 
 [[hotfix]]
 spell = 13797
 effectIndex = 0
 apCoefficient = 0.02
-confidence = "reported"
-source = "Immolation Trap rank 1: 10% over 5 ticks of ranged attack power. wowsims/forever traps.go, from the Forever notes; in-game testing required"
+confidence = "confirmed"
+source = "Immolation Trap rank 1: 10% over 5 ticks of ranged attack power (wowsims/forever traps.go). Flipp's ticks in the logs fit within 1% (task 74 replay, 2026-11-25)"
 
 [[hotfix]]
 spell = 14298
 effectIndex = 0
 apCoefficient = 0.02
-confidence = "reported"
-source = "Immolation Trap rank 2: 10% over 5 ticks of ranged attack power. wowsims/forever traps.go, from the Forever notes; in-game testing required"
+confidence = "confirmed"
+source = "Immolation Trap rank 2: 10% over 5 ticks of ranged attack power (wowsims/forever traps.go). Flipp's ticks in the logs fit within 1% (task 74 replay, 2026-11-25)"
 
 [[hotfix]]
 spell = 14299
@@ -659,13 +663,6 @@ confidence = "reported"
 source = "Explosive Trap rank 1 hit: 10% on the hit of ranged attack power. wowsims/forever traps.go, from the Forever notes; in-game testing required"
 
 [[hotfix]]
-spell = 13812
-effectIndex = 1
-apCoefficient = 0.01
-confidence = "reported"
-source = "Explosive Trap rank 1 burn: 10% over 10 ticks of ranged attack power. wowsims/forever traps.go, from the Forever notes; in-game testing required"
-
-[[hotfix]]
 spell = 14314
 effectIndex = 0
 apCoefficient = 0.1
@@ -673,25 +670,11 @@ confidence = "reported"
 source = "Explosive Trap rank 2 hit: 10% on the hit of ranged attack power. wowsims/forever traps.go, from the Forever notes; in-game testing required"
 
 [[hotfix]]
-spell = 14314
-effectIndex = 1
-apCoefficient = 0.01
-confidence = "reported"
-source = "Explosive Trap rank 2 burn: 10% over 10 ticks of ranged attack power. wowsims/forever traps.go, from the Forever notes; in-game testing required"
-
-[[hotfix]]
 spell = 14315
 effectIndex = 0
 apCoefficient = 0.1
 confidence = "reported"
 source = "Explosive Trap rank 3 hit: 10% on the hit of ranged attack power. wowsims/forever traps.go, from the Forever notes; in-game testing required"
-
-[[hotfix]]
-spell = 14315
-effectIndex = 1
-apCoefficient = 0.01
-confidence = "reported"
-source = "Explosive Trap rank 3 burn: 10% over 10 ticks of ranged attack power. wowsims/forever traps.go, from the Forever notes; in-game testing required"
 
 [[hotfix]]
 spell = 1310726
