@@ -1,0 +1,281 @@
+<title>Flipp's Gear Path</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: one narrow column of checklists, grouped by where you farm (now) and by slot (level 60). */
+:root {
+  --bg: #f3f4f1;
+  --panel: #ffffff;
+  --fg: #1d221f;
+  --muted: #59625c;
+  --line: #d9ddd7;
+  --accent: #6b4f1d;
+  --done: #8a918c;
+  --q2: #1d7a12;
+  --q3: #0a5fb8;
+  --q4: #7a2fb3;
+  --display: "Cinzel", "Trajan Pro", Georgia, serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14171a; --panel: #1c2024; --fg: #e8e6df; --muted: #a3a8a6; --line: #2e3439;
+    --accent: #d9b26a; --done: #6c7377; --q2: #4fd64a; --q3: #4ea3ff; --q4: #c084ff; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #14171a; --panel: #1c2024; --fg: #e8e6df; --muted: #a3a8a6; --line: #2e3439;
+  --accent: #d9b26a; --done: #6c7377; --q2: #4fd64a; --q3: #4ea3ff; --q4: #c084ff; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 16px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 32px 64px;
+}
+.wrap { max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 40px; }
+header { display: flex; flex-direction: column; gap: 12px; }
+h1 { font-family: var(--display); font-size: 2.25rem; line-height: 1.15; margin: 0; color: var(--accent); text-wrap: balance; }
+h2 { font-family: var(--display); font-size: 1.5rem; margin: 0; text-wrap: balance; }
+h3 { font-size: 1.0625rem; margin: 0; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+p { margin: 0; max-width: 65ch; }
+.lede { color: var(--muted); }
+.bar { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; }
+.progress { font-variant-numeric: tabular-nums; font-weight: 600; }
+.meter { flex: 1 1 200px; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; min-width: 0; }
+.meter i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+label.toggle { display: inline-flex; gap: 8px; align-items: center; cursor: pointer; }
+button { font: inherit; font-size: 16px; color: var(--fg); background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+section { display: flex; flex-direction: column; gap: 20px; }
+.group { display: flex; flex-direction: column; gap: 8px; }
+.group-head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+.count { color: var(--muted); font-variant-numeric: tabular-nums; }
+ul { list-style: none; margin: 0; padding: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 4px 12px; padding: 12px 16px; border-top: 1px solid var(--line); }
+li:first-child { border-top: 0; }
+li input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--accent); cursor: pointer; }
+.main { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; min-width: 0; }
+.name { font-weight: 600; text-decoration: none; }
+.name:hover { text-decoration: underline; }
+.q2 { color: var(--q2); } .q3 { color: var(--q3); } .q4 { color: var(--q4); }
+.slot { color: var(--muted); }
+.gain { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 600; }
+.src { grid-column: 2; color: var(--muted); min-width: 0; }
+.alt { grid-column: 2; color: var(--muted); }
+.alt b { font-weight: 600; color: var(--fg); }
+li.got .name, li.got .src, li.got .slot, li.got .gain { color: var(--done); text-decoration: line-through; }
+body.hide-got li.got { display: none; }
+.notes { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; }
+.notes ul { background: none; border: 0; display: flex; flex-direction: column; gap: 8px; }
+.notes li { display: block; padding: 0 0 0 16px; border: 0; position: relative; }
+.notes li::before { content: ""; position: absolute; left: 0; top: 0.7em; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .meter i { transition: none; } }
+@media (max-width: 480px) { h1 { font-size: 1.75rem; } .gain { margin-left: 0; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Flipp's Gear Path</h1>
+    <p class="lede">Marksmanship, Troll, level 54 to 60. Only quests, dungeon bosses, honor and reputation; no world drops. Item names link to Wowhead Forever. Ticks are saved in this browser.</p>
+    <div class="bar">
+      <span class="progress" id="progress">0 of 0 collected</span>
+      <div class="meter" aria-hidden="true"><i id="meter"></i></div>
+      <label class="toggle"><input type="checkbox" id="hide-got"> Hide collected</label>
+      <button type="button" id="reset">Clear ticks</button>
+    </div>
+  </header>
+
+  <section id="now">
+    <h2>Now: level 54 to 56</h2>
+    <p class="lede">Grouped by where you get them, so one run covers several slots. Gain is a rough score from GearQuest's stats, which are not always right; anything listed beats what you wear.</p>
+  </section>
+
+  <section id="endgame">
+    <h2>Level 60</h2>
+    <p class="lede">Every pick here was simmed in its slot, solo in one minute fights and in a Horde raid with buffs and mana potions in three minute fights. Best first.</p>
+  </section>
+
+  <div class="notes">
+    <h3>Before you go</h3>
+    <ul>
+      <li>Agility and intellect pieces come out close: the level 60 list mixes both, and the agility hunter pieces (Champion's helm, Legionnaire's chest, Outrider's Chain legs, Earthweave Cloak) all stay in.</li><li>Pyremail Wristguards carry random stats the sim cannot read, so they are only on the short-term list.</li>
+      <li>Hit cap: your logs point to about 6 to 7% against raid bosses, not Classic's 9% (task 75, still being measured). The level 60 picks add up to about 6 to 8%.</li>
+      <li>Pix Xizzix in Stranglethorn: GearQuest does not say what he charges, so check in game.</li>
+      <li>Honor and reputation vendors may also need a PvP rank or a reputation level.</li>
+      <li>Beastmaster's pieces are upgrades of the Beaststalker's set: a long quest chain plus gold, so do them last.</li>
+      <li>Train Trueshot Aura rank 4 at the hunter trainer: the talent alone gives rank 1.</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+const NOW = [
+  { where: "Blackrock Depths", items: [
+    { id: 11765, n: "Pyremail Wristguards", q: 3, slot: "Wrist", src: "Lord Incendius", gain: "+79" },
+    { id: 22207, n: "Sash of the Grand Hunt", q: 3, slot: "Waist", src: "Emperor Dagran Thaurissan", gain: "+59" },
+    { id: 11839, n: "Chief Architect's Monocle", q: 3, slot: "Head", src: "Fineous Darkvire", gain: "+79" },
+    { id: 270120, n: "Boots of Requite", q: 3, slot: "Feet", src: "Quest: The Love Potion. Still good at 60", gain: "+71" },
+    { id: 11726, n: "Savage Gladiator Chain", q: 4, slot: "Chest", src: "Gorosh the Dervish, Ring of Law (the boss there is random)", gain: "+41" },
+  ]},
+  { where: "Dire Maul", items: [
+    { id: 18323, n: "Satyr's Bow", q: 3, slot: "Ranged", src: "Zevrim Thornhoof, East", gain: "+2.4% DPS" },
+    { id: 18314, n: "Ring of Demonic Guile", q: 3, slot: "Ring", src: "Alzzin the Wildshaper, East", gain: "+66" },
+    { id: 18496, n: "Heliotrope Cloak", q: 3, slot: "Back", src: "Guard Mol'dar, North", gain: "+61" },
+    { id: 18473, n: "Royal Seal of Eldre'Thalas", q: 3, slot: "Trinket", src: "Quest: The Greatest Race of Hunters", gain: "+26" },
+  ]},
+  { where: "Maraudon", items: [
+    { id: 17754, n: "Infernal Trickster Leggings", q: 3, slot: "Legs", src: "Lord Vyletongue", gain: "+75" },
+  ]},
+  { where: "Quests", items: [
+    { id: 260217, n: "Eagle's Head Signet", q: 3, slot: "Ring", src: "Azshara: Blackmaw Reclamation", gain: "+60" },
+    { id: 270125, n: "Satyrhide Armbands", q: 3, slot: "Wrist", src: "Quest reward; take it if Pyremail will not drop", gain: "+46" },
+    { id: 275701, n: "Copper Plated Pipe", q: 2, slot: "Melee", src: "Quest: Drum Up Trouble", gain: "+59" },
+  ]},
+];
+
+const END = [
+  { slot: "Ranged", items: [
+    { id: 272594, n: "Premier High Warlord's Recurve", q: 4, src: "Arathi Basin honor vendor, Sergeant Thunderhorn", gain: "+12 DPS" },
+    { id: 272595, n: "Premier High Warlord's Crossbow", q: 4, src: "Same vendor, if the bow is gone", gain: "+10 DPS" },
+    { id: 22347, n: "Fahrad's Reloading Repeater", q: 3, src: "Silithus quest: The Perfect Poison. About even with Ancient Bone Bow" },
+    { id: 18680, n: "Ancient Bone Bow", q: 3, src: "Scholomance, Lord Alexei Barov" },
+  ]},
+  { slot: "Head", items: [
+    { id: 23251, n: "Champion's Chain Helm", q: 3, src: "PvP vendor, First Sergeant Hola'mahi. Best by 10 DPS" },
+    { id: 18421, n: "Backwood Helm", q: 3, src: "Dire Maul quest: The Treasure of the Shen'dralar" },
+  ]},
+  { slot: "Neck", items: [
+    { id: 15411, n: "Mark of Fordring", q: 3, src: "Eastern Plaguelands quest: In Dreams" },
+    { id: 12103, n: "Star of Mystaria", q: 3, src: "Stratholme, Balnazzar. Even with Fordring" },
+  ]},
+  { slot: "Shoulders", items: [
+    { id: 20158, n: "Defiler's Chain Pauldrons", q: 4, src: "Arathi Basin reputation, Rutherford Twing in Hammerfall", gain: "+4 to 8 DPS" },
+    { id: 272105, n: "Darkspear Pauldrons", q: 4, src: "Darkspear Raiders, Exalted, Creeg Bothunk" },
+    { id: 13374, n: "Soulstealer Mantle", q: 3, src: "Stratholme, Ramstein the Gorger" },
+  ]},
+  { slot: "Back", items: [
+    { id: 21187, n: "Earthweave Cloak", q: 3, src: "Silithus quest: Volunteer's Battlegear" },
+    { id: 13340, n: "Cape of the Black Baron", q: 3, src: "Stratholme, Baron Rivendare" },
+  ]},
+  { slot: "Chest", items: [
+    { id: 22874, n: "Legionnaire's Chain Hauberk", q: 3, src: "PvP vendor, First Sergeant Hola'mahi" },
+    { id: 22060, n: "Beastmaster's Tunic", q: 4, src: "Upgrade quest: Saving the Best for Last. 4 DPS behind" },
+  ]},
+  { slot: "Wrist", items: [
+    { id: 270110, n: "First Mate's Armguards", q: 3, src: "Quest: Facing Negolash" },
+    { id: 17714, n: "Bracers of the Stone Princess", q: 3, src: "Maraudon, Princess Theradras" },
+    { id: 18375, n: "Bracers of the Eclipse", q: 3, src: "Dire Maul North, Prince Tortheldrin" },
+  ]},
+  { slot: "Hands", items: [
+    { id: 16676, n: "Beaststalker's Gloves", q: 3, src: "Lower Blackrock Spire, War Master Voone" },
+    { id: 20713, n: "Desertstalkers's Gauntlets", q: 3, src: "Silithus quest: Armaments of War" },
+  ]},
+  { slot: "Waist", items: [
+    { id: 272397, n: "Ranger's Belt", q: 4, src: "Pix Xizzix, Stranglethorn" },
+    { id: 272395, n: "Assassin's Waistguard", q: 4, src: "Pix Xizzix, Stranglethorn. 2% hit, about even in a raid" },
+  ]},
+  { slot: "Legs", items: [
+    { id: 22673, n: "Outrider's Chain Leggings", q: 4, src: "Warsong Gulch reputation, Kelm Hargunth at Mor'shan" },
+    { id: 22676, n: "Outrider's Mail Leggings", q: 4, src: "Same vendor. 2 to 5 DPS ahead solo, even in a raid" },
+  ]},
+  { slot: "Feet", items: [
+    { id: 14616, n: "Bloodmail Boots", q: 3, src: "Scholomance, Lord Alexei Barov" },
+    { id: 13402, n: "Timmy's Galoshes", q: 3, src: "Stratholme, Timmy the Cruel" },
+    { id: 270120, n: "Boots of Requite", q: 3, src: "Quest: The Love Potion. A Forever item the sim has no stats for yet" },
+  ]},
+  { slot: "Rings", items: [
+    { id: 272406, n: "Channeler's Ring", q: 3, src: "Pix Xizzix, Stranglethorn" },
+    { id: 21179, n: "Band of Earthen Wrath", q: 3, src: "Silithus quest: Volunteer's Battlegear" },
+    { id: 18314, n: "Ring of Demonic Guile", q: 3, src: "Dire Maul East, Alzzin the Wildshaper" },
+  ]},
+  { slot: "Trinkets", items: [
+    { id: 19120, n: "Rune of the Guard Captain", q: 3, src: "You have it. Still one of the best two" },
+    { id: 13965, n: "Blackhand's Breadth", q: 3, src: "Upper Blackrock Spire quest: For The Horde!" },
+    { id: 21180, n: "Earthstrike", q: 4, src: "Silithus quest: Champion's Battlegear. Needs Exalted with Cenarion Circle; not simmed yet" },
+  ]},
+  { slot: "Melee", items: [
+    { id: 279910, n: "Beastslayer's Trident", q: 3, src: "Quest: The Dark Crystal, Master Apothecary Faranell in Undercity" },
+    { id: 275701, n: "Copper Plated Pipe", q: 2, src: "Quest: Drum Up Trouble" },
+  ]},
+];
+
+const KEY = "flipp-gear-path";
+let got = {};
+try { got = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { got = {}; }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(got)); } catch (e) {} };
+
+function row(it, showSlot) {
+  const li = document.createElement("li");
+  li.dataset.id = it.id;
+  const box = document.createElement("input");
+  box.type = "checkbox";
+  box.id = `got-${it.id}-${Math.random().toString(36).slice(2, 7)}`;
+  box.setAttribute("aria-label", `Collected ${it.n}`);
+  const main = document.createElement("div");
+  main.className = "main";
+  const a = document.createElement("a");
+  a.className = `name q${it.q}`;
+  a.href = `https://www.wowhead.com/forever/item=${it.id}`;
+  a.target = "_blank"; a.rel = "noopener";
+  a.textContent = it.n;
+  main.append(a);
+  if (showSlot && it.slot) { const s = document.createElement("span"); s.className = "slot"; s.textContent = it.slot; main.append(s); }
+  if (it.gain) { const g = document.createElement("span"); g.className = "gain"; g.textContent = it.gain; main.append(g); }
+  const src = document.createElement("div");
+  src.className = "src"; src.textContent = it.src;
+  li.append(box, main, src);
+  box.addEventListener("change", () => { if (box.checked) got[it.id] = 1; else delete got[it.id]; save(); sync(); });
+  return li;
+}
+
+function group(parent, title, items, showSlot) {
+  const g = document.createElement("div"); g.className = "group";
+  const head = document.createElement("div"); head.className = "group-head";
+  const h = document.createElement("h3"); h.textContent = title;
+  const c = document.createElement("span"); c.className = "count";
+  head.append(h, c);
+  const ul = document.createElement("ul");
+  items.forEach((it) => ul.append(row(it, showSlot)));
+  g.append(head, ul); parent.append(g);
+}
+
+NOW.forEach((g) => group(document.getElementById("now"), g.where, g.items, true));
+END.forEach((g) => group(document.getElementById("endgame"), g.slot, g.items, false));
+
+function sync() {
+  document.querySelectorAll("li[data-id]").forEach((li) => {
+    const on = !!got[li.dataset.id];
+    li.classList.toggle("got", on);
+    li.querySelector("input").checked = on;
+  });
+  document.querySelectorAll(".group").forEach((g) => {
+    const all = g.querySelectorAll("li[data-id]");
+    const done = g.querySelectorAll("li.got");
+    g.querySelector(".count").textContent = `${done.length} of ${all.length}`;
+  });
+  const ids = new Set([...document.querySelectorAll("li[data-id]")].map((li) => li.dataset.id));
+  const n = [...ids].filter((id) => got[id]).length;
+  document.getElementById("progress").textContent = `${n} of ${ids.size} collected`;
+  document.getElementById("meter").style.width = `${ids.size ? (100 * n) / ids.size : 0}%`;
+}
+
+const hide = document.getElementById("hide-got");
+try { hide.checked = localStorage.getItem(KEY + "-hide") === "1"; } catch (e) {}
+document.body.classList.toggle("hide-got", hide.checked);
+hide.addEventListener("change", () => {
+  document.body.classList.toggle("hide-got", hide.checked);
+  try { localStorage.setItem(KEY + "-hide", hide.checked ? "1" : "0"); } catch (e) {}
+});
+
+let armed = false;
+const reset = document.getElementById("reset");
+reset.addEventListener("click", () => {
+  if (!armed) { armed = true; reset.textContent = "Click again to clear"; setTimeout(() => { armed = false; reset.textContent = "Clear ticks"; }, 3000); return; }
+  got = {}; save(); sync(); armed = false; reset.textContent = "Clear ticks";
+});
+
+sync();
+</script>

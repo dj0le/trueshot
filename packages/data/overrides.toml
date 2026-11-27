@@ -353,6 +353,11 @@ spells = [25290, 10494, 20355]
 confidence = "guess"
 source = "A raid: Blessing of Wisdom, Mana Spring Totem (10 mana per 2 sec), Judgement of Wisdom on the target (59 mana per hit)"
 
+[support.horde]
+spells = [10494]
+confidence = "guess"
+source = "A Horde raid: no paladins, so no Blessing or Judgement of Wisdom; a shaman's Mana Spring Totem (10 mana per 2 sec)"
+
 [support.jow]
 spells = [20355]
 confidence = "guess"

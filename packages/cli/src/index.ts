@@ -619,7 +619,9 @@ async function main(argv: string[]): Promise<void> {
     );
   } else if (command === "weights" && paths.length === 1) {
     const config = await loadConfig(paths[0]!, flags);
-    // Steps big enough to stand out of the noise, small enough to stay roughly linear.
+    // Steps big enough to stand out of the noise, small enough to stay roughly linear. Regen
+    // steps are larger: near the end of the mana pool a few points can tip one Aimed Shot ahead
+    // of a Serpent Sting refresh, so a small step can read as a loss (+5 mp5 -2.0 DPS, +40 +16.5).
     const weights = statWeights(game, config, {
       agility: 20,
       rangedAttackPower: 40,
@@ -627,8 +629,8 @@ async function main(argv: string[]): Promise<void> {
       hitPct: 1,
       hastePct: 1,
       intellect: 20,
-      spirit: 20,
-      mp5: 5,
+      spirit: 60,
+      mp5: 30,
     });
     console.log(`\nStat weights for ${config.name ?? paths[0]}, 1 ranged attack power = 1.00\n`);
     console.log(
