@@ -159,7 +159,7 @@ export class Fight implements PetHost {
     this.weaving = ch.config.position === "weave";
     this.selfAuras = new AuraSet(this.queue, ch.passives, (effects) => this.calc.aurasChanged(effects));
     this.targetAuras = new AuraSet(this.queue);
-    this.mana = ch.maxMana;
+    this.mana = (ch.maxMana * (ch.config.fight.startManaPct ?? 100)) / 100;
     const lv = game.overrides.levels;
     const t = ch.config.target;
     const targetLevel = t.level ?? ch.level + game.overrides.targets[t.preset]!.levelOffset;

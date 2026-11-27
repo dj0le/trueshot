@@ -122,6 +122,8 @@ export const SimConfig = z.object({
       durationVariancePct: z.number().min(0).max(50).optional(),
       iterations: z.number().int().positive().default(1000),
       seed: z.string().default("hunter-sim"),
+      // Mana at the pull, in percent of the pool. Dungeon pulls often start short of full.
+      startManaPct: z.number().min(0).max(100).optional(),
     })
     .default({}),
   rotation: z.object({
