@@ -90,7 +90,7 @@ body.hide-got li.got { display: none; }
 
   <section id="now">
     <h2>Now: level 54 to 56</h2>
-    <p class="lede">Grouped by where you get them, so one run covers several slots. Gain is a rough score from GearQuest's stats, which are not always right; anything listed beats what you wear.</p>
+    <p class="lede">Grouped by where you get them, so one run covers several slots. Gain is DPS over what you wear now, simmed at level 55 against a level 57 dungeon boss in one minute fights. Pyremail, Boots of Requite, Eagle's Head Signet, Satyrhide Armbands and Copper Plated Pipe use GearQuest's stats, since the sim has none for them.</p>
   </section>
 
   <section id="endgame">
@@ -114,25 +114,25 @@ body.hide-got li.got { display: none; }
 <script>
 const NOW = [
   { where: "Blackrock Depths", items: [
-    { id: 11765, n: "Pyremail Wristguards", q: 3, slot: "Wrist", src: "Lord Incendius", gain: "+79" },
-    { id: 22207, n: "Sash of the Grand Hunt", q: 3, slot: "Waist", src: "Emperor Dagran Thaurissan", gain: "+59" },
-    { id: 11839, n: "Chief Architect's Monocle", q: 3, slot: "Head", src: "Fineous Darkvire", gain: "+79" },
-    { id: 270120, n: "Boots of Requite", q: 3, slot: "Feet", src: "Quest: The Love Potion. Still good at 60", gain: "+71" },
-    { id: 11726, n: "Savage Gladiator Chain", q: 4, slot: "Chest", src: "Gorosh the Dervish, Ring of Law (the boss there is random)", gain: "+41" },
+    { id: 11765, n: "Pyremail Wristguards", q: 3, slot: "Wrist", src: "Lord Incendius", gain: "+3.7%" },
+    { id: 22207, n: "Sash of the Grand Hunt", q: 3, slot: "Waist", src: "Emperor Dagran Thaurissan", gain: "+1.7%" },
+    { id: 11839, n: "Chief Architect's Monocle", q: 3, slot: "Head", src: "Fineous Darkvire", gain: "+2.2%" },
+    { id: 270120, n: "Boots of Requite", q: 3, slot: "Feet", src: "Quest: The Love Potion. Still good at 60", gain: "+3.1%" },
+    { id: 11726, n: "Savage Gladiator Chain", q: 4, slot: "Chest", src: "Gorosh the Dervish, Ring of Law (the boss there is random)", gain: "+1.2%" },
   ]},
   { where: "Dire Maul", items: [
-    { id: 18323, n: "Satyr's Bow", q: 3, slot: "Ranged", src: "Zevrim Thornhoof, East", gain: "+2.4% DPS" },
-    { id: 18314, n: "Ring of Demonic Guile", q: 3, slot: "Ring", src: "Alzzin the Wildshaper, East", gain: "+66" },
-    { id: 18496, n: "Heliotrope Cloak", q: 3, slot: "Back", src: "Guard Mol'dar, North", gain: "+61" },
-    { id: 18473, n: "Royal Seal of Eldre'Thalas", q: 3, slot: "Trinket", src: "Quest: The Greatest Race of Hunters", gain: "+26" },
+    { id: 18323, n: "Satyr's Bow", q: 3, slot: "Ranged", src: "Zevrim Thornhoof, East", gain: "+3.0%" },
+    { id: 18314, n: "Ring of Demonic Guile", q: 3, slot: "Ring", src: "Alzzin the Wildshaper, East", gain: "+2.3%" },
+    { id: 18496, n: "Heliotrope Cloak", q: 3, slot: "Back", src: "Guard Mol'dar, North", gain: "+1.6%" },
+    { id: 18473, n: "Royal Seal of Eldre'Thalas", q: 3, slot: "Trinket", src: "Quest: The Greatest Race of Hunters", gain: "+1.9%" },
   ]},
   { where: "Maraudon", items: [
-    { id: 17754, n: "Infernal Trickster Leggings", q: 3, slot: "Legs", src: "Lord Vyletongue", gain: "+75" },
+    { id: 17754, n: "Infernal Trickster Leggings", q: 3, slot: "Legs", src: "Lord Vyletongue", gain: "+2.4%" },
   ]},
   { where: "Quests", items: [
-    { id: 260217, n: "Eagle's Head Signet", q: 3, slot: "Ring", src: "Azshara: Blackmaw Reclamation", gain: "+60" },
-    { id: 270125, n: "Satyrhide Armbands", q: 3, slot: "Wrist", src: "Quest reward; take it if Pyremail will not drop", gain: "+46" },
-    { id: 275701, n: "Copper Plated Pipe", q: 2, slot: "Melee", src: "Quest: Drum Up Trouble", gain: "+59" },
+    { id: 260217, n: "Eagle's Head Signet", q: 3, slot: "Ring", src: "Azshara: Blackmaw Reclamation", gain: "+2.8%" },
+    { id: 270125, n: "Satyrhide Armbands", q: 3, slot: "Wrist", src: "Quest reward; take it if Pyremail will not drop", gain: "+2.2%" },
+    { id: 275701, n: "Copper Plated Pipe", q: 2, slot: "Melee", src: "Quest: Drum Up Trouble", gain: "+2.8%" },
   ]},
 ];
 
