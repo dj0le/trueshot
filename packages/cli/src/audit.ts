@@ -30,6 +30,10 @@ const NO_STATS = new Set([
   429959, 1229741, 1229739, 1261483, 1283391, 1249519, // rest, camp, Forever extras
   10796, 1133, 6150, 3045, 26635, 20554, 5118, 13159, 1262309, 1328375, 8515, 1292142,
 ]);
+// Buffs a sheet lists that the combat log never shows, so a hit's auras cannot include them: they
+// are left out when matching, and the sheet in force says whether they were on. Authority (+28
+// attack power) is already in the sheet's attack power; Stolen Power is +16 spell damage.
+const LOG_HIDDEN = new Set([1287704, 1318002]);
 const HUNTERS_MARK = [1130, 14323, 14324, 14325];
 const EFFECT_SCHOOL_DAMAGE = 2;
 const DAMAGE_EFFECTS = [EFFECT_SCHOOL_DAMAGE, 31, 58, 121];
@@ -161,7 +165,7 @@ export function replay(game: GameData, db: Database, hunter: string, from = 0): 
   const cache = new Map<number, Character | null>();
   const skipped: Record<string, number> = {};
   const skip = (why: string) => (skipped[why] = (skipped[why] ?? 0) + 1);
-  const statAuras = (ids: Iterable<number>) => [...new Set([...ids].filter((id) => !NO_STATS.has(id)))].sort((a, b) => a - b).join(",");
+  const statAuras = (ids: Iterable<number>) => [...new Set([...ids].filter((id) => !NO_STATS.has(id) && !LOG_HIDDEN.has(id)))].sort((a, b) => a - b).join(",");
   const events = db
     .query<Record<string, string | number | null>, [string, string, number]>(
       `SELECT ts, event, src, dst, dst_name, spell_id, spell_name, st_level, st_armor, amount, unmitigated,

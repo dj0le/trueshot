@@ -37,7 +37,7 @@ Tick each point off as you take it.
 - [ ] Level 51: Improved Arcane Shot 1/5 (Marksmanship)
 - [ ] Level 52: Improved Tracking 5/5 (Survival)
 - [ ] Level 53: Careful Aim 1/5 (Marksmanship)
-- [ ] Level 54: Trueshot Aura 1/1 (Marksmanship)
+- [x] Level 54: Trueshot Aura 1/1 (Marksmanship), then train rank 4 (+75 ranged attack power) at the hunter trainer; rank 5 (+100) at 60
 - [ ] Level 55: Careful Aim 2/5 (Marksmanship)
 - [ ] Level 56: Careful Aim 3/5 (Marksmanship)
 - [ ] Level 57: Careful Aim 4/5 (Marksmanship)
@@ -65,7 +65,7 @@ The gap peaks at 52 and 53, where the respec reaches Trueshot Aura two levels so
 ## Why this order
 
 - Each point was the best next point at its level, from the 43 sheet. The runner-up was within 1 DPS at most levels, so order inside a group barely matters.
-- Take Trueshot Aura the moment it unlocks at 54: it is worth about 3%, four times any other point.
+- Take Trueshot Aura the moment it unlocks at 54: it is worth about 3%, four times any other point, but only once the trainer rank is learned: the talent alone gives rank 1, +20 ranged attack power.
 - Unleashed Fury 4 at 59 edges Mortal Shots by noise; either is fine.
 - Frenzy and Bestial Wrath still do not pay. Pet ability crits do proc Frenzy (checked in the logs), but pet white swings almost never crit.
 

@@ -133,9 +133,9 @@ confidence = "classic"
 source = "Classic: reduction = armor / (armor + 400 + 85 * attacker level)"
 
 [formula.normalizedRangedSpeed]
-value = 2.8
-confidence = "guess"
-source = "Forever shots use normalized weapon damage (effect 121), which Classic did not have. 2.8 sec is TBC's ranged normalization"
+value = 3.0
+confidence = "confirmed"
+source = "Forever's Aimed Shot and Multi-Shot use normalized weapon damage (effect 121), which Classic did not have. Fitted 2026-11-27 (task 74) on Flipp's non-crits on plain targets, levels 20 to 54, four ranged weapons (2.6 to 2.8 sec): attack power over 3.0 sec with ammo at the weapon's own speed gives Aimed Shot 0.994 to 1.002 (680 hits) and Multi-Shot 1.002 to 1.011 (395); TBC's 2.8 left both 2 to 4% low, 2.9 1 to 3% low, 3.1 1 to 2% high"
 
 [formula.critRatingPerPct]
 value = 14

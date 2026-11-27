@@ -622,8 +622,10 @@ export class Fight implements PetHost {
     }
     const g = this.ch.config.gear;
     const w = this.ch.rangedWeapon;
+    // Normalizing fixes the attack power's speed only: ammo adds its damage per second times the
+    // weapon's own speed either way (fitted on Aimed Shot and Multi-Shot over four weapons, task 74).
     const speed = normalized ? this.game.overrides.formula.normalizedRangedSpeed.value : w.speed;
-    return this.rng.stream("damage").range(w.min, w.max) + g.ammoDps * speed + (this.calc.rangedAttackPower() / this.attackPowerPerDps) * speed;
+    return this.rng.stream("damage").range(w.min, w.max) + g.ammoDps * w.speed + (this.calc.rangedAttackPower() / this.attackPowerPerDps) * speed;
   }
 
   private meleeWeaponDamage(w: MeleeWeapon, speed: number): number {
